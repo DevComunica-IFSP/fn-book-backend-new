@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>FnBook.DataMigration</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FnBook.Infrastructure\FnBook.Infrastructure.csproj" />
+    <!-- Garante que o assembly de migrations do SQL Server esteja disponível no destino. -->
+    <ProjectReference Include="..\..\src\FnBook.Infrastructure.SqlServerMigrations\FnBook.Infrastructure.SqlServerMigrations.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -126,6 +126,14 @@ Check(await reports.DeleteAsync(report.Id) && !await reports.DeleteAsync(report.
 Check(await notifications.DeleteAsync(notification.Id) && !await notifications.DeleteAsync(notification.Id), "Notification deletion and missing record");
 Check(await sources.DeleteAsync(source.Id) && !await sources.DeleteAsync(source.Id), "Source deletion and missing record");
 Check(await similar.DeleteAsync(news.Id, other.Id) && !await similar.DeleteAsync(news.Id, other.Id), "Composite key deletion and missing record");
+// Deleting a news must also remove similar-news rows on either side of the relation.
+var third = new News { Id = Guid.NewGuid(), Title = "Terceira", Text = "Texto" };
+db.News.Add(third);
+await db.SaveChangesAsync();
+await similar.CreateAsync(new CreateSimilarNewsDto { NewsId = news.Id, SimilarNewsId = third.Id, Similarity = 0.4m });
+var newsService = sp.GetRequiredService<INewsService>();
+Check(await newsService.DeleteAsync(third.Id), "News with similar relation deleted");
+Check(!(await similar.GetByNewsIdAsync(news.Id)).Any(s => s.SimilarNewsId == third.Id), "Similar relations removed with news");
 // Removing a published comment also removes dependent reports and notifications.
 await reports.CreateAsync(reportDto);
 await notifications.CreateAsync(notificationDto);

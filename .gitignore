@@ -12,12 +12,21 @@ publish/
 .vscode/
 .idea/
 
-# Dados locais
+# Dados locais e arquivos de banco (nunca versionar)
 /data/
-/*.db
+*.db
 *.db-shm
 *.db-wal
+*.mdf
+*.ldf
+*.bak
 
-# Ambiente
+# Ambiente e segredos
 .env
+.env.*
+!.env.example
 *.log
+
+# Configuracao local com segredos (nao versionar)
+appsettings.*.local.json
+src/FnBook.API/appsettings.*.local.json

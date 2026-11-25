@@ -6,15 +6,22 @@
     <Nullable>enable</Nullable>
     <RootNamespace>FnBook.API</RootNamespace>
     <OutputType>Exe</OutputType>
+    <UserSecretsId>fnbook-api-local-secrets</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="7.3.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\FnBook.Application\FnBook.Application.csproj" />
     <ProjectReference Include="..\FnBook.Infrastructure\FnBook.Infrastructure.csproj" />
+    <!-- Necessário para que o assembly de migrations do SQL Server seja copiado para a saída. -->
+    <ProjectReference Include="..\FnBook.Infrastructure.SqlServerMigrations\FnBook.Infrastructure.SqlServerMigrations.csproj" />
   </ItemGroup>
 
 </Project>
