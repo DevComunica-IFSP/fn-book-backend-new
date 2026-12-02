@@ -1,9 +1,9 @@
 # Rotas da API FnBook — referência para o frontend
 
-Atualizado em **21/10/2026**, a partir dos controllers, DTOs e serviços deste repositório.
-O catálogo contém **61 operações HTTP** em 12 controllers.
+Updated on **25/11/2026**, a partir dos controllers, DTOs e serviços deste repositório.
+O catálogo contém **63 operações HTTP** em 13 controllers.
 
-## Conexão
+## Connection
 
 | Ambiente | URL base |
 | --- | --- |
@@ -15,9 +15,9 @@ Use uma variável de ambiente do frontend para a URL base. Ela não inclui `/api
 as rotas abaixo já incluem esse prefixo. Portas podem mudar quando sobrescritas na execução.
 Em desenvolvimento, o Swagger está em `/swagger` e o documento OpenAPI em `/swagger/v1/swagger.json`.
 
-Não há login/JWT implementado, exigência de token ou rotas de autenticação.
-A API ainda não configura CORS em `Program.cs`; chamadas feitas por um frontend em
-outra origem dependem de configurar CORS no backend ou um proxy de desenvolvimento.
+JWT bearer authentication is enabled. All API operations require a valid access token except `POST /api/Auth/login` and `POST /api/Users` (public registration). Send the token in the `Authorization: Bearer <token>` header. The token signing key must be supplied through configuration and is never stored in this repository.
+
+The API still does not configure CORS in `Program.cs`; requests from a frontend on another origin require backend CORS configuration or a development proxy.
 
 ## Convenções
 
@@ -37,10 +37,11 @@ Categorias, curtidas de notícias e curtidas de comentários têm seus serviços
 repositórios registrados na injeção de dependências, assim como os demais recursos.
 
 As tabelas precisam estar atualizadas pelas migrations. A API executa `MigrateAsync`
-ao iniciar; instruções do banco estão no [README](README.md#banco-de-dados).
+on startup; database instructions are in the [README](README.md#database-initialization).
 
 ## Índice
 
+- [Authentication](#authentication)
 - [Usuários](#usuarios)
 - [UFs](#ufs)
 - [Categorias](#categorias)
@@ -55,6 +56,73 @@ ao iniciar; instruções do banco estão no [README](README.md#banco-de-dados).
 - [Curtidas de comentários](#curtidas-comentarios)
 - [Erros e códigos HTTP](#erros-e-codigos-http)
 - [Exemplo de consumo com fetch](#exemplo-de-consumo-com-fetch)
+
+<a id="authenticação"></a>
+
+## Autenticação
+
+| Método | Rota | Ação | respostas do controller |
+| --- | --- | --- | --- |
+| `POST` | `/api/Auth/login` | Validar credencial e emitir um token jwt | `200`, `400`, `401` |
+| `GET` | `/api/Auth/me` | Avaliar a identidade do AccessToken | `200`, `401` |
+
+POST /api/Auth/login permite acesso anônimo. Recebe 'email' e 'password'. Credenciais inválidas, conta inexistente, conta inativa ou hash de senha que não pode ser verificado produzem a mesma resposta 401. Campos inválidos na requisição produzem 400 por meio da validação do modelo da API.
+
+Uma resposta bem-sucedida contém accessToken, tokenType, issuedAtUtc, expiresAtUtc e uma representação segura dos dados do usuário. A senha e o hash da senha nunca são incluídos. O tempo de validade padrão do token de acesso é de 30 minutos.
+
+GET /api/Auth/me exige um token Bearer válido e retorna as claims de identidade incorporadas nesse token. Não consulta novamente o usuário no SQLite. Portanto, o token representa o estado do usuário no momento em que foi emitido até que expire.
+
+A política de autorização padrão protege todas as demais operações da API. POST /api/Users permanece acessível anonimamente para permitir que uma nova conta seja cadastrada antes do primeiro login. Todas as outras operações de gerenciamento de usuários e operações relacionadas aos recursos de negócio exigem Authorization: Bearer <accessToken>.
+
+### Login request
+
+```json
+{
+  "email": "maria@example.com",
+  "password": "your-password"
+}
+```
+
+### Login response
+
+```json
+{
+  "accessToken": "<signed-jwt>",
+  "tokenType": "Bearer",
+  "issuedAtUtc": "2026-11-25T12:00:00Z",
+  "expiresAtUtc": "2026-11-25T12:30:00Z",
+  "user": {
+    "id": "00000001-0000-0000-0000-000000000001",
+    "name": "Maria Silva",
+    "email": "maria@example.com",
+    "profilePicture": null,
+    "stateId": null,
+    "userType": "member",
+    "contributorScore": 0,
+    "isActive": true,
+    "createdAt": "2026-11-25T11:00:00Z",
+    "updatedAt": null
+  }
+}
+```
+
+### Authenticated identity response
+
+```json
+{
+  "id": "00000001-0000-0000-0000-000000000001",
+  "name": "Maria Silva",
+  "email": "maria@example.com",
+  "userType": "member"
+}
+```
+
+### Requisição autenticada
+
+```bash
+curl http://localhost:5000/api/Auth/me \
+  -H "Authorization: Bearer <accessToken>"
+```
 
 <a id="usuarios"></a>
 

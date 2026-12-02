@@ -24,6 +24,14 @@ src/
 
 ## Rodar local (host)
 
+configure uma chave para assinatura de JWT. Atualmente a aplicação não suporta de forma explícita um banco de secrets.
+Use uma chave única a fim de não tornar tokens anteriores inválidos.
+
+Execute:
+```bash
+export Jwt__SigningKey="CHAVE"
+```
+Então:
 ```bash
 dotnet restore FnBook.sln
 dotnet build FnBook.sln
@@ -88,9 +96,11 @@ em cascata. Não há status ou campos de moderação nos DTOs e na entidade de c
 
 Novos cadastros usam o `PasswordHasher` do ASP.NET Identity (PBKDF2, salt aleatório,
 210.000 iterações), com formato versionado e serviço de verificação disponível para
-o futuro login. A senha e seu hash não são expostos nos DTOs de resposta.
+
+No login. A senha e seu respectivo hash não são expostos nos DTOs de resposta.
+
 Senhas vazias são rejeitadas. Valores antigos em Base64 não são convertidos nem
-aceitos pelo novo verificador; o tratamento dessas contas fica para a implementação do login.
+aceitos pelo novo verificador;
 
 ### Banco de dados
 
@@ -125,12 +135,11 @@ dotnet run --project tests/FnBook.IntegrationTests
 ```
 
 Os testes de integração são um executável sem dependências adicionais de framework
-de testes. Aplicam o histórico completo de migrations em SQLite em memória e verificam CRUD,
+de testes.
+Aplicam o histórico completo de migrations em SQLite em memória e verificam CRUD,
 filtros, referências, publicação e exclusão de comentários, respostas dos controllers e hash de senha.
 Falhas encerram o processo com erro, sem alterar o banco da aplicação.
 
 ## Pendências
 
-- Uf (em andamento, outro integrante)
-- Origem (em andamento, outro integrante)
 - Autenticação/login (JWT)
