@@ -8,6 +8,7 @@ namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class AuthController : ControllerBase
 {
     private readonly IAuthenticationService _authenticationService;

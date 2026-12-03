@@ -1,11 +1,13 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/comment-likes")]
+[Authorize]
 public class CommentLikesController : ControllerBase
 {
     private readonly ICommentLikeService _commentLikeService;

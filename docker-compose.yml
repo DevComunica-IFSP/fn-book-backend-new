@@ -10,5 +10,5 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Data Source=/app/data/fnbook.db
-      - Jwt__SigningKey=${Jwt__SigningKey}
-      
+      - Jwt__SigningKey=${Jwt__SigningKey:?É necessário definir a Jwt__SigningKey}
+      - Cors__Origins__0=${Cors__Origins__0:-http://localhost:5173}
