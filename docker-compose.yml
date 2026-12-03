@@ -10,4 +10,5 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Data Source=/app/data/fnbook.db
-      - Jwt__SigningKey=${Jwt__SigningKey:?Set Jwt__SigningKey before starting the API}
+      - Jwt__SigningKey=${Jwt__SigningKey}
+      

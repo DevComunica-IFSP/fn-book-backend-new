@@ -38,9 +38,13 @@ dotnet build FnBook.sln
 dotnet tool restore
 dotnet run --project src/FnBook.API
 ```
-
 ## Rodar via Docker
 
+Execute:
+```bash
+export Jwt__SigningKey="CHAVE"
+```
+Então:
 ```bash
 docker compose up --build -d
 ```

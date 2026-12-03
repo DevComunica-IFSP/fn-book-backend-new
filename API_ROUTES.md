@@ -15,9 +15,11 @@ Use uma variável de ambiente do frontend para a URL base. Ela não inclui `/api
 as rotas abaixo já incluem esse prefixo. Portas podem mudar quando sobrescritas na execução.
 Em desenvolvimento, o Swagger está em `/swagger` e o documento OpenAPI em `/swagger/v1/swagger.json`.
 
-JWT bearer authentication is enabled. All API operations require a valid access token except `POST /api/Auth/login` and `POST /api/Users` (public registration). Send the token in the `Authorization: Bearer <token>` header. The token signing key must be supplied through configuration and is never stored in this repository.
+A autenticação JWT Bearer está habilitada. Todas as operações da API exigem um token de acesso válido, exceto POST /api/Auth/login e POST /api/Users (cadastro público). Envie o token no cabeçalho Authorization: Bearer <token>.
 
-The API still does not configure CORS in `Program.cs`; requests from a frontend on another origin require backend CORS configuration or a development proxy.
+A chave de assinatura do token deve ser fornecida por meio da configuração da aplicação
+
+A API ainda não configura CORS no Program.cs. Requisições provenientes de um frontend em outra origem exigem configuração de CORS no backend ou o uso de um proxy de desenvolvimento.
 
 ## Convenções
 
