@@ -2,20 +2,24 @@ using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class SimilarNewsController(ISimilarNewsService service) : ControllerBase
 {
     [HttpGet("by-news/{newsId:guid}")]
     [ProducesResponseType(typeof(IEnumerable<SimilarNewsResponseDto>), StatusCodes.Status200OK)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetByNewsId(Guid newsId) => Ok(await service.GetByNewsIdAsync(newsId));
 
     [HttpGet("{newsId:guid}/{similarNewsId:guid}")]
     [ProducesResponseType(typeof(SimilarNewsResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid newsId, Guid similarNewsId)
     {
         var entity = await service.GetByIdAsync(newsId, similarNewsId);

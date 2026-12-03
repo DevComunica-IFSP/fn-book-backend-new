@@ -1,11 +1,13 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class CommentsController : ControllerBase
 {
     private readonly ICommentService _commentService;
@@ -17,6 +19,7 @@ public class CommentsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<CommentResponseDto>), StatusCodes.Status200OK)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var comments = await _commentService.GetAllAsync();
@@ -26,6 +29,7 @@ public class CommentsController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CommentResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid id)
     {
         var comment = await _commentService.GetByIdAsync(id);

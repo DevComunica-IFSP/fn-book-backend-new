@@ -15,11 +15,11 @@ Use uma variável de ambiente do frontend para a URL base. Ela não inclui `/api
 as rotas abaixo já incluem esse prefixo. Portas podem mudar quando sobrescritas na execução.
 Em desenvolvimento, o Swagger está em `/swagger` e o documento OpenAPI em `/swagger/v1/swagger.json`.
 
-A autenticação JWT Bearer está habilitada. Todas as operações da API exigem um token de acesso válido, exceto POST /api/Auth/login e POST /api/Users (cadastro público). Envie o token no cabeçalho Authorization: Bearer <token>.
+A autenticação JWT Bearer está habilitada. Algumas operações da API exigem um token de acesso válido, exceto cadastro, login, visualizar comentários, noticias, etc. Apagar, editar ou publicar informações heralmente precisam de um token válido.
+Envie o token no cabeçalho Authorization: Bearer <token>.
 
 A chave de assinatura do token deve ser fornecida por meio da configuração da aplicação
-
-A API ainda não configura CORS no Program.cs. Requisições provenientes de um frontend em outra origem exigem configuração de CORS no backend ou o uso de um proxy de desenvolvimento.
+Os endereços do Cors podem ser alterados em docker-compose.yml
 
 ## Convenções
 
@@ -73,8 +73,6 @@ POST /api/Auth/login permite acesso anônimo. Recebe 'email' e 'password'. Crede
 Uma resposta bem-sucedida contém accessToken, tokenType, issuedAtUtc, expiresAtUtc e uma representação segura dos dados do usuário. A senha e o hash da senha nunca são incluídos. O tempo de validade padrão do token de acesso é de 30 minutos.
 
 GET /api/Auth/me exige um token Bearer válido e retorna as claims de identidade incorporadas nesse token. Não consulta novamente o usuário no SQLite. Portanto, o token representa o estado do usuário no momento em que foi emitido até que expire.
-
-A política de autorização padrão protege todas as demais operações da API. POST /api/Users permanece acessível anonimamente para permitir que uma nova conta seja cadastrada antes do primeiro login. Todas as outras operações de gerenciamento de usuários e operações relacionadas aos recursos de negócio exigem Authorization: Bearer <accessToken>.
 
 ### Login request
 

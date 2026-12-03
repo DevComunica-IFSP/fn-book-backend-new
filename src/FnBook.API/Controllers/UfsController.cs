@@ -1,11 +1,13 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class UfsController : ControllerBase
 {
     private readonly IUfService _service;
@@ -17,11 +19,13 @@ public class UfsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<UfResponseDto>), StatusCodes.Status200OK)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll() => Ok(await _service.GetAllAsync());
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(UfResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid id)
     {
         var uf = await _service.GetByIdAsync(id);

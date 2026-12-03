@@ -1,11 +1,13 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class NewsController : ControllerBase
 {
     private readonly INewsService _newsService;
@@ -17,6 +19,7 @@ public class NewsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<NewsResponseDto>), StatusCodes.Status200OK)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var news = await _newsService.GetAllAsync();
@@ -26,6 +29,7 @@ public class NewsController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(NewsResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid id)
     {
         var news = await _newsService.GetByIdAsync(id);
