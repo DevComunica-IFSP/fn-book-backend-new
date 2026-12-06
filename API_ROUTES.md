@@ -1,7 +1,7 @@
 # Rotas da API FnBook — referência para o frontend
 
-Updated on **25/11/2026**, a partir dos controllers, DTOs e serviços deste repositório.
-O catálogo contém **63 operações HTTP** em 13 controllers.
+Atualizado em **06/12/2026**, a partir dos controllers, DTOs e serviços deste repositório.
+O catálogo contém **65 operações HTTP** em 13 controllers.
 
 ## Connection
 
@@ -15,11 +15,35 @@ Use uma variável de ambiente do frontend para a URL base. Ela não inclui `/api
 as rotas abaixo já incluem esse prefixo. Portas podem mudar quando sobrescritas na execução.
 Em desenvolvimento, o Swagger está em `/swagger` e o documento OpenAPI em `/swagger/v1/swagger.json`.
 
-A autenticação JWT Bearer está habilitada. Algumas operações da API exigem um token de acesso válido, exceto cadastro, login, visualizar comentários, noticias, etc. Apagar, editar ou publicar informações heralmente precisam de um token válido.
-Envie o token no cabeçalho Authorization: Bearer <token>.
+A chave de assinatura do token (`Jwt:SigningKey`) deve ser fornecida pela configuração da aplicação.
+Os endereços do CORS podem ser alterados em `docker-compose.yml`.
 
-A chave de assinatura do token deve ser fornecida por meio da configuração da aplicação
-Os endereços do Cors podem ser alterados em docker-compose.yml
+## Acesso e permissões
+
+Envie o token no cabeçalho `Authorization: Bearer <accessToken>`. Todas as tabelas de rotas têm
+uma coluna **Acesso**:
+
+| Acesso | Quem pode |
+| --- | --- |
+| Público | Qualquer pessoa, sem token. |
+| Logado | Qualquer usuário com token válido. Sem token (ou com token expirado/inválido) → `401`. |
+| Dono ou admin | O dono do recurso ou um admin. Outro usuário logado → `403`. |
+| Admin | Somente o perfil `admin`. Usuário comum → `403`. |
+
+Regras que valem para toda a API:
+
+- **A identidade vem do token, nunca do corpo.** Autor de notícia (`createdBy`), autor de comentário,
+  quem curte e quem denuncia são sempre o usuário do token (claim `sub`). Campos como `userId` ou
+  `createdBy` enviados no corpo são ignorados.
+- **Perfis:** `usuario` (todo cadastro público) e `admin`. O perfil só muda por
+  `PUT /api/Users/{id}/role` (admin) ou pela configuração `Admin:Emails` (ver README).
+  Como o perfil fica dentro do token, a troca vale a partir do próximo login.
+- **E-mail:** uma única regra no cadastro, na edição do perfil e no login: obrigatório, formato válido,
+  até 255 caracteres. É gravado e comparado na forma canônica (sem espaços nas pontas, minúsculo):
+  `Ana@X.com` e `ana@x.com` são a mesma conta.
+- **Senha:** de 8 a 128 caracteres, sem ser só espaços. O login apenas exige a senha.
+- **`401` x `403` x `404`:** `401` = sem sessão válida (o frontend deve pedir login); `403` = logado,
+  mas sem permissão; `404` = recurso ou rota inexistente.
 
 ## Convenções
 
@@ -43,7 +67,8 @@ on startup; database instructions are in the [README](README.md#database-initial
 
 ## Índice
 
-- [Authentication](#authentication)
+- [Acesso e permissões](#acesso-e-permissões)
+- [Autenticação](#autenticação)
 - [Usuários](#usuarios)
 - [UFs](#ufs)
 - [Categorias](#categorias)
@@ -59,16 +84,22 @@ on startup; database instructions are in the [README](README.md#database-initial
 - [Erros e códigos HTTP](#erros-e-codigos-http)
 - [Exemplo de consumo com fetch](#exemplo-de-consumo-com-fetch)
 
-<a id="authenticação"></a>
+<a id="autenticação"></a>
 
 ## Autenticação
 
-| Método | Rota | Ação | respostas do controller |
-| --- | --- | --- | --- |
-| `POST` | `/api/Auth/login` | Validar credencial e emitir um token jwt | `200`, `400`, `401` |
-| `GET` | `/api/Auth/me` | Avaliar a identidade do AccessToken | `200`, `401` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/Auth/login` | Validar credenciais e emitir um token JWT | Público | `200`, `400`, `401`, `429` |
+| `GET` | `/api/Auth/me` | Identidade contida no access token | Logado | `200`, `401` |
 
-POST /api/Auth/login permite acesso anônimo. Recebe 'email' e 'password'. Credenciais inválidas, conta inexistente, conta inativa ou hash de senha que não pode ser verificado produzem a mesma resposta 401. Campos inválidos na requisição produzem 400 por meio da validação do modelo da API.
+`POST /api/Auth/login` recebe `email` e `password`. E-mail inexistente, senha errada e conta inativa
+produzem a mesma resposta `401` (`{"error": "Email ou senha inválidos"}`), com o mesmo custo de
+processamento, para não revelar quais e-mails têm cadastro. E-mail fora da regra ou senha ausente → `400`.
+
+**Limite de tentativas:** depois de 10 senhas erradas para o mesmo e-mail e IP em 15 minutos, o login
+responde `429` com o cabeçalho `Retry-After` (segundos) até o fim da janela, mesmo com a senha certa.
+Um login certo zera a contagem. Valores configuráveis em `Login:MaxFailedAttempts` e `Login:LockoutMinutes`.
 
 Uma resposta bem-sucedida contém accessToken, tokenType, issuedAtUtc, expiresAtUtc e uma representação segura dos dados do usuário. A senha e o hash da senha nunca são incluídos. O tempo de validade padrão do token de acesso é de 30 minutos.
 
@@ -97,7 +128,7 @@ GET /api/Auth/me exige um token Bearer válido e retorna as claims de identidade
     "email": "maria@example.com",
     "profilePicture": null,
     "stateId": null,
-    "userType": "member",
+    "userType": "usuario",
     "contributorScore": 0,
     "isActive": true,
     "createdAt": "2026-11-25T11:00:00Z",
@@ -113,7 +144,7 @@ GET /api/Auth/me exige um token Bearer válido e retorna as claims de identidade
   "id": "00000001-0000-0000-0000-000000000001",
   "name": "Maria Silva",
   "email": "maria@example.com",
-  "userType": "member"
+  "userType": "usuario"
 }
 ```
 
@@ -128,15 +159,25 @@ curl http://localhost:5000/api/Auth/me \
 
 ## Usuários
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/Users` | Listar | `200` |
-| `GET` | `/api/Users/{id}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/Users` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/Users/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/Users/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/Users` | Listar | Logado | `200` |
+| `GET` | `/api/Users/{id}` | Consultar por ID | Logado | `200`, `404` |
+| `POST` | `/api/Users` | Cadastrar | Público | `201`, `400` |
+| `PUT` | `/api/Users/{id}` | Atualizar perfil | Dono ou admin | `200`, `400`, `403`, `404` |
+| `PUT` | `/api/Users/{id}/role` | Trocar perfil (`userType`) | Admin | `200`, `400`, `403`, `404` |
+| `DELETE` | `/api/Users/{id}` | Excluir | Dono ou admin | `204`, `403`, `404` |
 
-`POST` exige senha não vazia e e-mail ainda não cadastrado. E-mail em uso retorna `400`, inclusive no `PUT` de outro usuário. `userType` é uma string sem enumeração validada no serviço atual. A senha é enviada somente no cadastro; senha e hash não são retornados. `stateId` e `profilePicture` aceitam `null`. `createdAt` e `updatedAt` são definidos pelo servidor. `DELETE` exclui o registro; não é uma operação de desativação.
+**Dados devolvidos:** admin recebe o objeto completo em todas as consultas; o próprio usuário recebe o
+objeto completo do seu `id`; para os demais, `GET` devolve o **perfil público, sem `email`, `isActive`,
+`createdAt` e `updatedAt`**.
+
+`POST` valida nome (obrigatório, até 200 caracteres), e-mail e senha conforme as regras de
+[Acesso e permissões](#acesso-e-permissões). E-mail já cadastrado (em qualquer caixa) retorna `400`,
+inclusive no `PUT`. O perfil é sempre `usuario`: um `userType` enviado no cadastro ou no `PUT` é ignorado.
+A senha é enviada somente no cadastro; senha e hash nunca são retornados. `stateId` e `profilePicture`
+aceitam `null`. `createdAt` e `updatedAt` são definidos pelo servidor. `DELETE` exclui o registro;
+não é uma operação de desativação.
 
 ### Corpo do POST
 
@@ -146,8 +187,7 @@ curl http://localhost:5000/api/Auth/me \
   "email": "maria@example.com",
   "password": "senha-de-exemplo",
   "profilePicture": null,
-  "stateId": "00000004-0000-0000-0000-000000000001",
-  "userType": "usuario"
+  "stateId": "00000004-0000-0000-0000-000000000001"
 }
 ```
 
@@ -158,14 +198,23 @@ curl http://localhost:5000/api/Auth/me \
   "name": "Maria Silva",
   "email": "maria@example.com",
   "profilePicture": null,
-  "stateId": "00000004-0000-0000-0000-000000000001",
-  "userType": "usuario"
+  "stateId": "00000004-0000-0000-0000-000000000001"
 }
 ```
 
-### Objeto de resposta
+### Corpo do PUT /role (admin)
 
-O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, atualização e consulta.
+Valores aceitos: `usuario` e `admin`. Outro valor → `400`.
+
+```json
+{
+  "userType": "admin"
+}
+```
+
+### Objeto de resposta completo
+
+Cadastro, atualização, consultas do próprio usuário e todas as consultas de admin.
 
 ```json
 {
@@ -182,17 +231,32 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 }
 ```
 
+### Perfil público
+
+Consultas de usuário comum sobre outras contas.
+
+```json
+{
+  "id": "00000001-0000-0000-0000-000000000001",
+  "name": "Maria Silva",
+  "profilePicture": null,
+  "stateId": "00000004-0000-0000-0000-000000000001",
+  "userType": "usuario",
+  "contributorScore": 0
+}
+```
+
 <a id="ufs"></a>
 
 ## UFs
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/Ufs` | Listar | `200` |
-| `GET` | `/api/Ufs/{id}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/Ufs` | Cadastrar | `201`, `400`, `409` |
-| `PUT` | `/api/Ufs/{id}` | Atualizar | `200`, `400`, `404`, `409` |
-| `DELETE` | `/api/Ufs/{id}` | Excluir | `204`, `404`, `409` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/Ufs` | Listar | Público | `200` |
+| `GET` | `/api/Ufs/{id}` | Consultar por ID | Público | `200`, `404` |
+| `POST` | `/api/Ufs` | Cadastrar | Admin | `201`, `400`, `409` |
+| `PUT` | `/api/Ufs/{id}` | Atualizar | Admin | `200`, `400`, `404`, `409` |
+| `DELETE` | `/api/Ufs/{id}` | Excluir | Admin | `204`, `404`, `409` |
 
 `sigla` deve conter duas letras de A a Z; é aparada e convertida para maiúsculas. `nome` deve ter conteúdo e até 100 caracteres após remover espaços das extremidades. Sigla duplicada retorna `409`. A exclusão de uma UF vinculada a uma origem também retorna `409`. O identificador da resposta se chama **`ufId`**, embora o parâmetro da rota seja `{id}`.
 
@@ -221,13 +285,13 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Categorias
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/Categories` | Listar | `200` |
-| `GET` | `/api/Categories/{id}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/Categories` | Cadastrar | `201` |
-| `PUT` | `/api/Categories/{id}` | Atualizar | `200`, `404` |
-| `DELETE` | `/api/Categories/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/Categories` | Listar | Público | `200` |
+| `GET` | `/api/Categories/{id}` | Consultar por ID | Público | `200`, `404` |
+| `POST` | `/api/Categories` | Cadastrar | Admin | `201` |
+| `PUT` | `/api/Categories/{id}` | Atualizar | Admin | `200`, `404` |
+| `DELETE` | `/api/Categories/{id}` | Excluir | Admin | `204`, `404` |
 
 O corpo de cadastro e atualização contém apenas `name`.
 
@@ -254,15 +318,18 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Notícias
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/News` | Listar | `200` |
-| `GET` | `/api/News/{id}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/News` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/News/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/News/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/News` | Listar | Público | `200` |
+| `GET` | `/api/News/{id}` | Consultar por ID | Público | `200`, `404` |
+| `POST` | `/api/News` | Cadastrar | Logado | `201`, `400` |
+| `PUT` | `/api/News/{id}` | Atualizar | Dono ou admin | `200`, `400`, `404` |
+| `PUT` | `/api/News/{id}/verification` | Verificar (veredito final) | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/News/{id}` | Excluir | Dono ou admin | `204`, `404` |
 
-`POST` inicializa `views` com zero; esse campo só é recebido no `PUT`. O `GET` não incrementa visualizações automaticamente. `aiTruth` e `finalTruth` são booleanos anuláveis: `null` representa ausência de classificação. `aiConfidence` é um número decimal anulável; `aiClassificationDate` e `verificationDate` são datas anuláveis. `image`, `categoryId`, `contentHash`, `createdBy`, `justification`, `aiModel`, `verifiedBy` e `embedding` também aceitam `null`. `embedding` é uma string, não um array numérico. Não há endpoints específicos para classificar com IA ou verificar notícias: os campos são recebidos pelo CRUD atual.
+`createdBy` é o usuário do token, definido no `POST` e nunca alterado; `views` começa em zero e não é recebido no corpo. Notícias antigas sem autor só podem ser editadas ou apagadas por admin. O `GET` não incrementa visualizações automaticamente. `aiTruth` e `finalTruth` são booleanos anuláveis: `null` representa ausência de classificação. `aiConfidence` é um número decimal anulável; `aiClassificationDate` e `verificationDate` são datas anuláveis. `image`, `categoryId`, `contentHash`, `justification`, `aiModel`, `verifiedBy` e `embedding` também aceitam `null`. `embedding` é uma string, não um array numérico. Não há endpoint específico para classificar com IA: os campos `ai*` são recebidos pelo CRUD atual.
+
+**Verificação:** `finalTruth`, `isVerified`, `verifiedBy` e `verificationDate` não são aceitos no `POST` nem no `PUT` (se enviados, são ignorados). Só um admin verifica, por `PUT /api/News/{id}/verification` com `{ "finalTruth": true }` ou `false`; o servidor preenche `isVerified: true`, `verifiedBy` (o admin do token) e `verificationDate`. Repetir a chamada troca o veredito. Se o título ou o texto mudarem depois, a verificação é desfeita (os quatro campos voltam a `null`/`false`), porque o veredito vale para o conteúdo que o admin conferiu.
 
 ### Corpo do POST
 
@@ -273,16 +340,11 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
   "image": null,
   "categoryId": "00000005-0000-0000-0000-000000000001",
   "contentHash": null,
-  "createdBy": "00000001-0000-0000-0000-000000000001",
   "aiTruth": null,
   "justification": null,
   "aiModel": null,
   "aiConfidence": null,
   "aiClassificationDate": null,
-  "finalTruth": null,
-  "isVerified": false,
-  "verifiedBy": null,
-  "verificationDate": null,
   "embedding": null
 }
 ```
@@ -296,18 +358,20 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
   "image": null,
   "categoryId": "00000005-0000-0000-0000-000000000001",
   "contentHash": null,
-  "createdBy": "00000001-0000-0000-0000-000000000001",
-  "views": 12,
   "aiTruth": null,
   "justification": null,
   "aiModel": null,
   "aiConfidence": null,
   "aiClassificationDate": null,
-  "finalTruth": null,
-  "isVerified": false,
-  "verifiedBy": null,
-  "verificationDate": null,
   "embedding": null
+}
+```
+
+### Corpo do PUT /verification (admin)
+
+```json
+{
+  "finalTruth": false
 }
 ```
 
@@ -342,16 +406,16 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Origens
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/NewsOrigins` | Listar | `200` |
-| `GET` | `/api/NewsOrigins/{id}` | Consultar por ID | `200`, `404` |
-| `GET` | `/api/NewsOrigins/by-news/{newsId}` | Listar por notícia | `200` |
-| `POST` | `/api/NewsOrigins` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/NewsOrigins/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/NewsOrigins/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/NewsOrigins` | Listar | Logado | `200` |
+| `GET` | `/api/NewsOrigins/{id}` | Consultar por ID | Logado | `200`, `404` |
+| `GET` | `/api/NewsOrigins/by-news/{newsId}` | Listar por notícia | Logado | `200` |
+| `POST` | `/api/NewsOrigins` | Cadastrar | Admin | `201`, `400` |
+| `PUT` | `/api/NewsOrigins/{id}` | Atualizar | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/NewsOrigins/{id}` | Excluir | Admin | `204`, `404` |
 
-`userId`, `newsId`, `ufId` e `date` são obrigatórios. Usuário, notícia e UF precisam existir; referência inválida retorna `400`. A data é **fornecida pelo cliente** e também pode ser alterada no `PUT`. O identificador da resposta se chama **`origemId`**.
+`userId`, `newsId`, `ufId` e `date` são obrigatórios. Usuário, notícia e UF precisam existir; referência inválida retorna `400`. A data é **fornecida pelo cliente** e também pode ser alterada no `PUT`. Cadastro e edição são de admin, que informa o `userId` da origem. O identificador da resposta se chama **`origemId`**.
 
 ### Corpo do POST e do PUT
 
@@ -382,24 +446,31 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Comentários
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/Comments` | Listar | `200` |
-| `GET` | `/api/Comments/{id}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/Comments` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/Comments/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/Comments/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/Comments` | Listar | Público | `200` |
+| `GET` | `/api/Comments/{id}` | Consultar por ID | Público | `200`, `404` |
+| `POST` | `/api/Comments` | Cadastrar | Logado | `201`, `400` |
+| `PUT` | `/api/Comments/{id}` | Atualizar | Dono ou admin | `200`, `400`, `404` |
+| `DELETE` | `/api/Comments/{id}` | Excluir | Dono ou admin | `204`, `404` |
 
-O comentário fica disponível imediatamente após o cadastro. `parentCommentId` aceita `null` para um comentário principal ou um GUID para uma resposta. A data é definida pelo servidor e preservada na edição. Não há campos de status, aprovação ou moderação. A remoção usa o `DELETE` do CRUD e exclui em cascata denúncias e notificações vinculadas. Não há rota específica para listar comentários por notícia: o frontend pode filtrar o resultado de `GET /api/Comments` por `newsId`.
+O comentário fica disponível imediatamente após o cadastro. `parentCommentId` aceita `null` para um comentário principal ou um GUID para uma resposta. O autor é o usuário do token. A edição altera **somente** `text`: autor, notícia, comentário pai e data são preservados. Não há campos de status, aprovação ou moderação. A remoção usa o `DELETE` do CRUD e exclui em cascata denúncias e notificações vinculadas. Não há rota específica para listar comentários por notícia: o frontend pode filtrar o resultado de `GET /api/Comments` por `newsId`.
 
-### Corpo do POST e do PUT
+### Corpo do POST
 
 ```json
 {
-  "userId": "00000001-0000-0000-0000-000000000001",
   "newsId": "00000002-0000-0000-0000-000000000001",
   "parentCommentId": null,
   "text": "Meu comentário sobre a notícia."
+}
+```
+
+### Corpo do PUT
+
+```json
+{
+  "text": "Meu comentário editado."
 }
 ```
 
@@ -422,24 +493,31 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Denúncias de comentários
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/CommentReports` | Listar | `200` |
-| `GET` | `/api/CommentReports/{id}` | Consultar por ID | `200`, `404` |
-| `GET` | `/api/CommentReports/by-comment/{commentId}` | Listar por comentário | `200` |
-| `POST` | `/api/CommentReports` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/CommentReports/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/CommentReports/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/CommentReports` | Listar | Admin | `200` |
+| `GET` | `/api/CommentReports/{id}` | Consultar por ID | Admin | `200`, `404` |
+| `GET` | `/api/CommentReports/by-comment/{commentId}` | Listar por comentário | Admin | `200` |
+| `POST` | `/api/CommentReports` | Cadastrar | Logado | `201`, `400` |
+| `PUT` | `/api/CommentReports/{id}` | Atualizar | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/CommentReports/{id}` | Excluir | Admin | `204`, `404` |
 
-Usuário e comentário precisam existir e seus GUIDs não podem ser vazios. `reason` é obrigatório e não aceita apenas espaços. A data é definida pelo servidor no cadastro e preservada na atualização. Registrar uma denúncia não exclui automaticamente o comentário; a exclusão é feita pelo CRUD de comentários.
+Qualquer usuário logado denuncia; quem denuncia é o usuário do token. Consultar, editar e apagar denúncias é moderação (admin), e a edição altera só `reason`. O comentário precisa existir. `reason` é obrigatório e não aceita apenas espaços. A data é definida pelo servidor no cadastro e preservada na atualização. Registrar uma denúncia não exclui automaticamente o comentário; a exclusão é feita pelo CRUD de comentários.
 
-### Corpo do POST e do PUT
+### Corpo do POST
 
 ```json
 {
   "commentId": "00000003-0000-0000-0000-000000000001",
-  "userId": "00000001-0000-0000-0000-000000000001",
   "reason": "Conteúdo ofensivo."
+}
+```
+
+### Corpo do PUT (admin)
+
+```json
+{
+  "reason": "Spam."
 }
 ```
 
@@ -461,17 +539,17 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Notificações
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/Notifications` | Listar | `200` |
-| `GET` | `/api/Notifications/{id}` | Consultar por ID | `200`, `404` |
-| `GET` | `/api/Notifications/by-user/{userId}` | Listar por usuário | `200` |
-| `POST` | `/api/Notifications` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/Notifications/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/Notifications/{id}` | Excluir | `204`, `404` |
-| `PATCH` | `/api/Notifications/{id}/read` | Marcar como lida | `200`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/Notifications` | Listar | Admin | `200` |
+| `GET` | `/api/Notifications/{id}` | Consultar por ID | Destinatário ou admin | `200`, `404` |
+| `GET` | `/api/Notifications/by-user/{userId}` | Listar por usuário | Destinatário ou admin | `200` |
+| `POST` | `/api/Notifications` | Cadastrar | Admin | `201`, `400` |
+| `PUT` | `/api/Notifications/{id}` | Atualizar | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/Notifications/{id}` | Excluir | Admin | `204`, `404` |
+| `PATCH` | `/api/Notifications/{id}/read` | Marcar como lida | Destinatário ou admin | `200`, `404` |
 
-Usuário e comentário precisam existir. `type` é uma string obrigatória com até 50 caracteres; `resposta` é um exemplo, não uma enumeração fechada. `quantity` é inteiro de 1 até 2147483647, com padrão 1 quando omitido. `isRead` tem padrão `false`. `updatedAt` é definido pelo servidor ao cadastrar, atualizar ou marcar como lida. `PATCH /{id}/read` não recebe corpo e devolve a notificação completa com `isRead: true`. Notificações são cadastradas explicitamente; comentários e curtidas não geram notificações automaticamente.
+Notificações são criadas e mantidas por admin. Cada usuário lê (`/by-user/{seuId}` ou `/{id}`) e marca como lidas somente as próprias; acessar as de outra pessoa → `403`. Usuário e comentário precisam existir. `type` é uma string obrigatória com até 50 caracteres; `resposta` é um exemplo, não uma enumeração fechada. `quantity` é inteiro de 1 até 2147483647, com padrão 1 quando omitido. `isRead` tem padrão `false`. `updatedAt` é definido pelo servidor ao cadastrar, atualizar ou marcar como lida. `PATCH /{id}/read` não recebe corpo e devolve a notificação completa com `isRead: true`. Notificações são cadastradas explicitamente; comentários e curtidas não geram notificações automaticamente.
 
 ### Corpo do POST e do PUT
 
@@ -505,14 +583,14 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Fontes consultadas
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/ConsultedSources` | Listar | `200` |
-| `GET` | `/api/ConsultedSources/{id}` | Consultar por ID | `200`, `404` |
-| `GET` | `/api/ConsultedSources/by-news/{newsId}` | Listar por notícia | `200` |
-| `POST` | `/api/ConsultedSources` | Cadastrar | `201`, `400` |
-| `PUT` | `/api/ConsultedSources/{id}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/ConsultedSources/{id}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/ConsultedSources` | Listar | Público | `200` |
+| `GET` | `/api/ConsultedSources/{id}` | Consultar por ID | Público | `200`, `404` |
+| `GET` | `/api/ConsultedSources/by-news/{newsId}` | Listar por notícia | Público | `200` |
+| `POST` | `/api/ConsultedSources` | Cadastrar | Admin | `201`, `400` |
+| `PUT` | `/api/ConsultedSources/{id}` | Atualizar | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/ConsultedSources/{id}` | Excluir | Admin | `204`, `404` |
 
 A notícia precisa existir. `url` é obrigatória, deve ser uma URL absoluta HTTP/HTTPS e ter até 2048 caracteres. `summary` é obrigatório e não aceita apenas espaços. O recurso não possui campo de data.
 
@@ -543,13 +621,13 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Notícias similares
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/SimilarNews/by-news/{newsId}` | Listar por notícia | `200` |
-| `GET` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Consultar por ID | `200`, `404` |
-| `POST` | `/api/SimilarNews` | Cadastrar | `201`, `400`, `409` |
-| `PUT` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Atualizar | `200`, `400`, `404` |
-| `DELETE` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/SimilarNews/by-news/{newsId}` | Listar por notícia | Público | `200` |
+| `GET` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Consultar por ID | Público | `200`, `404` |
+| `POST` | `/api/SimilarNews` | Cadastrar | Admin | `201`, `400`, `409` |
+| `PUT` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Atualizar | Admin | `200`, `400`, `404` |
+| `DELETE` | `/api/SimilarNews/{newsId}/{similarNewsId}` | Excluir | Admin | `204`, `404` |
 
 As duas notícias precisam existir e devem ser distintas. `similarity` é um número decimal entre 0 e 1, inclusive. A chave é o par **`newsId` + `similarNewsId`**, sem `id` separado. Os pares são direcionais: A → B e B → A são registros diferentes. Repetir o mesmo par retorna `409`. O `PUT` altera somente `similarity`; a data é definida pelo servidor no cadastro e na atualização. Não há `GET /api/SimilarNews` para listar todas as relações; use `/by-news/{newsId}`.
 
@@ -588,19 +666,18 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 ## Curtidas de notícias
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/news-likes/noticia/{newsId}` | Listar por notícia | `200` |
-| `POST` | `/api/news-likes` | Cadastrar | `201`, `409` |
-| `DELETE` | `/api/news-likes/{newsId}/{userId}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/news-likes/noticia/{newsId}` | Listar por notícia | Logado | `200` |
+| `POST` | `/api/news-likes` | Cadastrar | Logado | `201`, `409` |
+| `DELETE` | `/api/news-likes/{newsId}/{userId}` | Excluir | Dono (somente o próprio usuário) | `204`, `404` |
 
-Cada curtida usa a chave composta `userId` + `newsId`. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador da notícia vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade; conte os elementos do array para obter o total.
+Quem curte é o usuário do token; o corpo do `POST` traz só `newsId`. Cada curtida usa a chave composta `userId` + `newsId`. No `DELETE`, só o próprio usuário remove a própria curtida; nem admin remove curtida de outra pessoa. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador da notícia vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade; conte os elementos do array para obter o total.
 
 ### Corpo do POST
 
 ```json
 {
-  "userId": "00000001-0000-0000-0000-000000000001",
   "newsId": "00000002-0000-0000-0000-000000000001"
 }
 ```
@@ -620,19 +697,18 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro e c
 
 ## Curtidas de comentários
 
-| Método | Rota | Ação | Respostas do controller |
-| --- | --- | --- | --- |
-| `GET` | `/api/comment-likes/comentario/{commentId}` | Listar por comentário | `200` |
-| `POST` | `/api/comment-likes` | Cadastrar | `201`, `409` |
-| `DELETE` | `/api/comment-likes/{commentId}/{userId}` | Excluir | `204`, `404` |
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/comment-likes/comentario/{commentId}` | Listar por comentário | Logado | `200` |
+| `POST` | `/api/comment-likes` | Cadastrar | Logado | `201`, `409` |
+| `DELETE` | `/api/comment-likes/{commentId}/{userId}` | Excluir | Dono (somente o próprio usuário) | `204`, `404` |
 
-Cada curtida usa a chave composta `userId` + `commentId`. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador do comentário vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade.
+Quem curte é o usuário do token; o corpo do `POST` traz só `commentId`. Cada curtida usa a chave composta `userId` + `commentId`. No `DELETE`, só o próprio usuário remove a própria curtida; nem admin remove curtida de outra pessoa. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador do comentário vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade.
 
 ### Corpo do POST
 
 ```json
 {
-  "userId": "00000001-0000-0000-0000-000000000001",
   "commentId": "00000003-0000-0000-0000-000000000001"
 }
 ```
@@ -655,8 +731,9 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro e c
 As tabelas de rotas mostram os retornos declarados pelos controllers. Erros de
 JSON, conversão de tipos ou validação automática podem retornar `400` mesmo em
 rotas que não declaram esse código. Exceções de persistência não tratadas podem
-retornar `500`, por exemplo ao excluir registros protegidos por chave estrangeira;
-não existe tratamento global que converta todas essas falhas em `400` ou `409`.
+retornar `500`, por exemplo ao excluir registros protegidos por chave estrangeira.
+Erros de regra de negócio (validação, permissão) passam por um filtro global e sempre usam o
+formato `{ "error": "..." }`.
 
 | Código | Tratamento no frontend |
 | --- | --- |
@@ -664,8 +741,11 @@ não existe tratamento global que converta todas essas falhas em `400` ou `409`.
 | `201` | Ler o objeto criado; `Location` aponta para uma consulta do recurso. |
 | `204` | Operação concluída, sem corpo. |
 | `400` | Conferir corpo, tipos e validações do recurso. E-mail duplicado também usa esse código. |
+| `401` | Sem token, token expirado ou inválido: descartar o token e pedir login. O cabeçalho `WWW-Authenticate` traz `invalid_token` quando o token expirou ou foi recusado. |
+| `403` | Logado, mas sem permissão (recurso de outra pessoa ou rota de admin). Não peça login de novo. |
 | `404` | Registro ausente, rota inexistente ou GUID inválido no caminho. |
 | `409` | Conflito: UF duplicada/vinculada, curtida duplicada ou par de notícias similares repetido. |
+| `429` | Tentativas de login demais. Aguarde os segundos de `Retry-After`. |
 | `500` | Falha interna; o corpo não tem um formato de erro estável. |
 
 Erros de negócio tratados pelos controllers usam este formato (exemplo):
@@ -701,11 +781,12 @@ O frontend deve aceitar tanto `error` quanto `errors`, além de respostas sem JS
 ```js
 const API_BASE_URL = "https://localhost:62230";
 
-async function apiRequest(path, { method = "GET", body } = {}) {
+async function apiRequest(path, { method = "GET", body, token } = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
       Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -735,7 +816,13 @@ async function apiRequest(path, { method = "GET", body } = {}) {
   return data;
 }
 
+const { accessToken } = await apiRequest("/api/Auth/login", {
+  method: "POST",
+  body: { email: "maria@example.com", password: "senha-de-exemplo" },
+});
 const comments = await apiRequest("/api/Comments");
+// Rotas protegidas recebem o token; em 401, descarte o token e volte ao login.
+// await apiRequest(`/api/Comments/${commentId}`, { method: "DELETE", token: accessToken });
 // Use um ID real retornado pela API:
 // await apiRequest(`/api/Comments/${commentId}`, { method: "DELETE" });
 // await apiRequest(`/api/Notifications/${notificationId}/read`, { method: "PATCH" });
