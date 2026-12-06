@@ -1,12 +1,17 @@
+using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Security;
+using FnBook.Application.Validation;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
 
 public class UserService : IUserService
 {
+    private const string EmailInUse = "Email já está em uso";
+
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHashService _passwordHashService;
 
@@ -16,48 +21,67 @@ public class UserService : IUserService
         _passwordHashService = passwordHashService;
     }
 
-    public async Task<IEnumerable<UserResponseDto>> GetAllAsync()
-    {
-        var users = await _userRepository.GetAllAsync();
-        return users.Select(u => u.ToResponseDto());
-    }
+    public async Task<IEnumerable<UserResponseDto>> GetAllAsync() =>
+        (await _userRepository.GetAllAsync()).Select(u => u.ToResponseDto());
 
-    public async Task<UserResponseDto?> GetByIdAsync(Guid id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        return user?.ToResponseDto();
-    }
+    public async Task<IEnumerable<PublicUserDto>> GetAllPublicAsync() =>
+        (await _userRepository.GetAllAsync()).Select(u => u.ToPublicDto());
+
+    public async Task<UserResponseDto?> GetByIdAsync(Guid id) =>
+        (await _userRepository.GetByIdAsync(id))?.ToResponseDto();
+
+    public async Task<PublicUserDto?> GetPublicByIdAsync(Guid id) =>
+        (await _userRepository.GetByIdAsync(id))?.ToPublicDto();
 
     public async Task<UserResponseDto> CreateAsync(CreateUserDto dto)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(dto.Password);
-
-        if (await _userRepository.ExistsByEmailAsync(dto.Email))
-            throw new InvalidOperationException("Email já está em uso");
+        DtoValidator.Validate(dto);
 
         var user = dto.ToEntity();
-        user.PasswordHash = _passwordHashService.Hash(dto.Password);
+        if (await _userRepository.ExistsByEmailAsync(user.Email))
+            throw new ValidationException(EmailInUse);
 
-        var created = await _userRepository.CreateAsync(user);
-        return created.ToResponseDto();
+        user.PasswordHash = _passwordHashService.Hash(dto.Password);
+        return (await _userRepository.CreateAsync(user)).ToResponseDto();
     }
 
-    public async Task<UserResponseDto?> UpdateAsync(Guid id, UpdateUserDto dto)
+    public async Task<UserResponseDto?> UpdateAsync(Guid id, UpdateUserDto dto, Actor actor)
     {
+        actor.EnsureCanManage(id);
+        DtoValidator.Validate(dto);
+
         var user = await _userRepository.GetByIdAsync(id);
         if (user is null)
             return null;
 
-        if (await _userRepository.ExistsByEmailAsync(dto.Email, id))
-            throw new InvalidOperationException("Email já está em uso");
+        if (await _userRepository.ExistsByEmailAsync(UserRules.NormalizeEmail(dto.Email), id))
+            throw new ValidationException(EmailInUse);
 
         user.ApplyUpdate(dto);
-        var updated = await _userRepository.UpdateAsync(user);
-        return updated.ToResponseDto();
+        return (await _userRepository.UpdateAsync(user)).ToResponseDto();
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public async Task<UserResponseDto?> UpdateRoleAsync(Guid id, UpdateUserRoleDto dto, Actor actor)
     {
+        if (!actor.IsAdmin)
+            throw new ForbiddenAccessException();
+
+        DtoValidator.Validate(dto);
+        if (!Roles.IsValid(dto.UserType))
+            throw new ValidationException($"Perfil inválido. Valores aceitos: {string.Join(", ", Roles.All)}.");
+
+        var user = await _userRepository.GetByIdAsync(id);
+        if (user is null)
+            return null;
+
+        user.UserType = dto.UserType;
+        user.UpdatedAt = DateTime.UtcNow;
+        return (await _userRepository.UpdateAsync(user)).ToResponseDto();
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, Actor actor)
+    {
+        actor.EnsureCanManage(id);
         return await _userRepository.DeleteAsync(id);
     }
 }

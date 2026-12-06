@@ -5,12 +5,15 @@ namespace FnBook.Application.DTOs;
 public record CreateCommentReportDto
 {
     public Guid CommentId { get; init; }
-    public Guid UserId { get; init; }
     [Required]
     public string Reason { get; init; } = string.Empty;
 }
 
-public record UpdateCommentReportDto : CreateCommentReportDto;
+public record UpdateCommentReportDto
+{
+    [Required]
+    public string Reason { get; init; } = string.Empty;
+}
 
 public record CommentReportResponseDto
 {

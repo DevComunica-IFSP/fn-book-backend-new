@@ -15,10 +15,10 @@ public static class CommentMapping
         Date = comment.Date
     };
 
-    public static Comment ToEntity(this CreateCommentDto dto) => new()
+    public static Comment ToEntity(this CreateCommentDto dto, Guid authorId) => new()
     {
         Id = Guid.NewGuid(),
-        UserId = dto.UserId,
+        UserId = authorId,
         NewsId = dto.NewsId,
         ParentCommentId = dto.ParentCommentId,
         Text = dto.Text,
@@ -27,9 +27,6 @@ public static class CommentMapping
 
     public static void ApplyUpdate(this Comment comment, UpdateCommentDto dto)
     {
-        comment.UserId = dto.UserId;
-        comment.NewsId = dto.NewsId;
-        comment.ParentCommentId = dto.ParentCommentId;
         comment.Text = dto.Text;
     }
 }

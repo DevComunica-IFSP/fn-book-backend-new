@@ -2,7 +2,6 @@ namespace FnBook.Application.DTOs;
 
 public record CreateCommentLikeDto
 {
-    public Guid UserId { get; init; }
     public Guid CommentId { get; init; }
 }
 

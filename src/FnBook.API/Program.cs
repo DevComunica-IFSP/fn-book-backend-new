@@ -1,11 +1,13 @@
 using FnBook.API.Authentication;
+using FnBook.API.Errors;
 using FnBook.Infrastructure;
 using FnBook.Infrastructure.Data;
+using FnBook.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilter>());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -48,6 +50,11 @@ var app = builder.Build();
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+
+    var adminEmails = builder.Configuration.GetSection(AdminBootstrapper.SectionName).Get<string[]>() ?? [];
+    var promoted = await AdminBootstrapper.PromoteConfiguredAdminsAsync(db, adminEmails);
+    if (promoted > 0)
+        app.Logger.LogInformation("{Count} conta(s) promovida(s) a admin a partir de {Section}.", promoted, AdminBootstrapper.SectionName);
 }
 
 if (app.Environment.IsDevelopment())

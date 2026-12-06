@@ -11,9 +11,9 @@ public static class CommentLikeMapping
         CommentId = like.CommentId
     };
 
-    public static CommentLike ToEntity(this CreateCommentLikeDto dto) => new()
+    public static CommentLike ToEntity(this CreateCommentLikeDto dto, Guid userId) => new()
     {
-        UserId = dto.UserId,
+        UserId = userId,
         CommentId = dto.CommentId
     };
 }
