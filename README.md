@@ -29,7 +29,7 @@ Use uma chave única a fim de não tornar tokens anteriores inválidos.
 
 Execute:
 ```bash
-export Jwt__SigningKey="CHAVE"
+export Jwt__SigningKey="$(openssl rand -base64 48)"
 ```
 Então:
 ```bash
@@ -38,6 +38,59 @@ dotnet build FnBook.sln
 dotnet tool restore
 dotnet run --project src/FnBook.API
 ```
+## Autenticação e perfis
+
+Login por e-mail e senha emite um access token JWT (HS256). Regras completas de acesso por rota em
+[API_ROUTES.md](API_ROUTES.md#acesso-e-permissões). Configurações:
+
+| Chave | Padrão | Uso |
+| --- | --- | --- |
+| `Jwt:SigningKey` | — (obrigatória, ≥ 32 bytes) | Assinatura dos tokens. A API não inicia sem ela. |
+| `Jwt:Issuer` / `Jwt:Audience` | `FnBook.API` / `FnBook.Client` | Emissor e audiência do token. |
+| `Jwt:ExpirationMinutes` | `30` | Validade do token (1 a 1440). |
+| `Cors:Origins` | — (obrigatória) | Origens do frontend. |
+| `Admin:Emails` | vazio | E-mails promovidos a `admin` ao iniciar a API. |
+| `Login:MaxFailedAttempts` | `10` | Senhas erradas (mesmo e-mail e IP) antes do bloqueio. |
+| `Login:LockoutMinutes` | `15` | Janela de contagem e duração do bloqueio (resposta `429`). |
+
+### Como criar um admin
+
+Não existe rota pública para virar admin: o cadastro sempre cria `usuario`, e o `userType`
+enviado no corpo é ignorado. O primeiro admin vem da configuração do servidor; os seguintes
+podem ser promovidos por um admin.
+
+**1. Cadastre a conta normalmente** (pelo site ou pela API):
+
+```bash
+curl -X POST http://localhost:5000/api/Users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Admin","email":"admin@exemplo.com","password":"uma-senha-forte"}'
+```
+
+**2. Informe o e-mail em `Admin:Emails`**, do jeito que for rodar a API. Maiúsculas e espaços
+nas pontas não importam. Para mais de um admin, use `__1`, `__2`...
+
+- Docker (o `docker-compose.yml` já repassa a variável):
+  ```bash
+  export Admin__Emails__0="admin@exemplo.com"
+  ```
+- Local (`dotnet run`): a mesma variável de ambiente, ou em `appsettings.Development.json`:
+  ```json
+  "Admin": { "Emails": [ "admin@exemplo.com" ] }
+  ```
+
+**3. Reinicie a API** (`docker compose up --build -d` ou `dotnet run` de novo). A promoção roda
+na inicialização, logo depois das migrations, e o log mostra
+`1 conta(s) promovida(s) a admin a partir de Admin:Emails`. Se a conta ainda não existia nesse
+momento, nada acontece: cadastre e reinicie.
+
+**4. Faça login de novo.** O perfil vai dentro do token, então um token emitido antes da
+promoção continua `usuario` até expirar. Confira em `GET /api/Auth/me`: `"userType": "admin"`.
+
+**5. Outros admins:** com o token de admin, chame
+`PUT /api/Users/{id}/role` com `{"userType":"admin"}` (ou `"usuario"` para rebaixar). Tirar
+um e-mail de `Admin:Emails` não rebaixa a conta; use essa rota.
+
 ## Rodar via Docker
 
 Execute:
@@ -99,12 +152,12 @@ em cascata. Não há status ou campos de moderação nos DTOs e na entidade de c
 ### Senhas
 
 Novos cadastros usam o `PasswordHasher` do ASP.NET Identity (PBKDF2, salt aleatório,
-210.000 iterações), com formato versionado e serviço de verificação disponível para
+210.000 iterações), com formato versionado, verificado no login. A senha e o hash
+nunca são expostos nas respostas nem no token.
 
-No login. A senha e seu respectivo hash não são expostos nos DTOs de resposta.
-
-Senhas vazias são rejeitadas. Valores antigos em Base64 não são convertidos nem
-aceitos pelo novo verificador;
+Senhas novas precisam ter de 8 a 128 caracteres e não podem ser só espaços. O login não
+aplica essa política (só exige a senha), para que contas antigas continuem entrando.
+Valores antigos em Base64 não são convertidos nem aceitos pelo verificador.
 
 ### Banco de dados
 
@@ -136,7 +189,11 @@ não é modificado pelos testes.
 ```bash
 dotnet build FnBook.sln
 dotnet run --project tests/FnBook.IntegrationTests
+dotnet test tests/FnBook.AuthTests
 ```
+
+`tests/FnBook.AuthTests` (xUnit) sobe a API completa em memória e testa autenticação, JWT,
+autorização, CORS e jornadas do frontend. Ver [tests/FnBook.AuthTests/README.md](tests/FnBook.AuthTests/README.md).
 
 Os testes de integração são um executável sem dependências adicionais de framework
 de testes.
@@ -146,4 +203,4 @@ Falhas encerram o processo com erro, sem alterar o banco da aplicação.
 
 ## Pendências
 
-- Autenticação/login (JWT)
+- Refresh token e revogação de tokens (hoje o token vale até expirar).

@@ -1,7 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Security;
+using FnBook.Application.Validation;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -11,11 +12,19 @@ public class NotificationService(INotificationRepository repository, IUserReposi
     public async Task<IEnumerable<NotificationResponseDto>> GetAllAsync() =>
         (await repository.GetAllAsync()).Select(e => e.ToResponseDto());
 
-    public async Task<NotificationResponseDto?> GetByIdAsync(Guid id) =>
-        (await repository.GetByIdAsync(id))?.ToResponseDto();
+    public async Task<NotificationResponseDto?> GetByIdAsync(Guid id, Actor actor)
+    {
+        var entity = await repository.GetByIdAsync(id);
+        if (entity is null) return null;
+        actor.EnsureCanManage(entity.UserId);
+        return entity.ToResponseDto();
+    }
 
-    public async Task<IEnumerable<NotificationResponseDto>> GetByUserIdAsync(Guid userId) =>
-        (await repository.GetByUserIdAsync(userId)).Select(e => e.ToResponseDto());
+    public async Task<IEnumerable<NotificationResponseDto>> GetByUserIdAsync(Guid userId, Actor actor)
+    {
+        actor.EnsureCanManage(userId);
+        return (await repository.GetByUserIdAsync(userId)).Select(e => e.ToResponseDto());
+    }
 
     public async Task<NotificationResponseDto> CreateAsync(CreateNotificationDto dto)
     {
@@ -34,10 +43,11 @@ public class NotificationService(INotificationRepository repository, IUserReposi
 
     public Task<bool> DeleteAsync(Guid id) => repository.DeleteAsync(id);
 
-    public async Task<NotificationResponseDto?> MarkAsReadAsync(Guid id)
+    public async Task<NotificationResponseDto?> MarkAsReadAsync(Guid id, Actor actor)
     {
         var entity = await repository.GetByIdAsync(id);
         if (entity is null) return null;
+        actor.EnsureCanManage(entity.UserId);
         entity.IsRead = true;
         entity.UpdatedAt = DateTime.UtcNow;
         return (await repository.UpdateAsync(entity)).ToResponseDto();
@@ -45,7 +55,7 @@ public class NotificationService(INotificationRepository repository, IUserReposi
 
     private async Task ValidateAsync(CreateNotificationDto dto)
     {
-        Validator.ValidateObject(dto, new ValidationContext(dto), validateAllProperties: true);
+        DtoValidator.Validate(dto);
         if (dto.UserId == Guid.Empty || await userRepository.GetByIdAsync(dto.UserId) is null)
             throw new ArgumentException("Usuário não encontrado.");
         if (dto.CommentId == Guid.Empty || await commentRepository.GetByIdAsync(dto.CommentId) is null)

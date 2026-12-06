@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Validation;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -16,7 +16,7 @@ public class SimilarNewsService(ISimilarNewsRepository repository, INewsReposito
 
     public async Task<SimilarNewsResponseDto?> CreateAsync(CreateSimilarNewsDto dto)
     {
-        Validator.ValidateObject(dto, new ValidationContext(dto), validateAllProperties: true);
+        DtoValidator.Validate(dto);
         if (dto.NewsId == Guid.Empty || dto.SimilarNewsId == Guid.Empty || dto.NewsId == dto.SimilarNewsId)
             throw new ArgumentException("Informe duas notícias distintas.");
         if (await newsRepository.GetByIdAsync(dto.NewsId) is null ||
@@ -31,7 +31,7 @@ public class SimilarNewsService(ISimilarNewsRepository repository, INewsReposito
     {
         var entity = await repository.GetByIdAsync(newsId, similarNewsId);
         if (entity is null) return null;
-        Validator.ValidateObject(dto, new ValidationContext(dto), validateAllProperties: true);
+        DtoValidator.Validate(dto);
         entity.Similarity = dto.Similarity;
         entity.Date = DateTime.UtcNow;
         return (await repository.UpdateAsync(entity)).ToResponseDto();

@@ -1,7 +1,8 @@
+using FnBook.API.Authentication;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FnBook.API.Controllers;
 
@@ -19,18 +20,14 @@ public class NewsLikesController : ControllerBase
 
     [HttpGet("noticia/{newsId:guid}")]
     [ProducesResponseType(typeof(IEnumerable<NewsLikeResponseDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetByNews(Guid newsId)
-    {
-        var likes = await _newsLikeService.GetByNewsIdAsync(newsId);
-        return Ok(likes);
-    }
+    public async Task<IActionResult> GetByNews(Guid newsId) => Ok(await _newsLikeService.GetByNewsIdAsync(newsId));
 
     [HttpPost]
     [ProducesResponseType(typeof(NewsLikeResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create([FromBody] CreateNewsLikeDto dto)
     {
-        var like = await _newsLikeService.CreateAsync(dto);
+        var like = await _newsLikeService.CreateAsync(dto, User.ToActor());
         if (like is null)
             return Conflict(new { error = "Usuário já curtiu essa notícia" });
 
@@ -39,13 +36,8 @@ public class NewsLikesController : ControllerBase
 
     [HttpDelete("{newsId:guid}/{userId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid newsId, Guid userId)
-    {
-        var deleted = await _newsLikeService.DeleteAsync(userId, newsId);
-        if (!deleted)
-            return NotFound();
-
-        return NoContent();
-    }
+    public async Task<IActionResult> Delete(Guid newsId, Guid userId) =>
+        await _newsLikeService.DeleteAsync(userId, newsId, User.ToActor()) ? NoContent() : NotFound();
 }

@@ -1,12 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using FnBook.Application.Interfaces;
+using FnBook.Application.Security;
 using FnBook.Application.Services;
 using FnBook.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -16,7 +13,7 @@ public static class AuthenticationRegistration
 {
     public static IServiceCollection AddFnBookAuthentication(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration )
     {
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
         jwtOptions.Validate();
@@ -42,17 +39,12 @@ public static class AuthenticationRegistration
                     RequireSignedTokens = true,
                     ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                     ClockSkew = TimeSpan.FromSeconds(30),
-                    NameClaimType = "name",
-                    RoleClaimType = "role"
+                    NameClaimType = FnBookClaims.Name,
+                    RoleClaimType = FnBookClaims.Role
                 };
             });
 
-        services.AddAuthorization(options =>
-        {
-            options.FallbackPolicy = new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .Build();
-        });
+        services.AddAuthorization();
 
         return services;
     }

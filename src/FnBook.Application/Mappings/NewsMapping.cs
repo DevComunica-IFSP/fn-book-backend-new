@@ -27,7 +27,7 @@ public static class NewsMapping
         Embedding = news.Embedding
     };
 
-    public static News ToEntity(this CreateNewsDto dto) => new()
+    public static News ToEntity(this CreateNewsDto dto, Guid authorId) => new()
     {
         Id = Guid.NewGuid(),
         Title = dto.Title,
@@ -35,19 +35,32 @@ public static class NewsMapping
         Image = dto.Image,
         CategoryId = dto.CategoryId,
         ContentHash = dto.ContentHash,
-        CreatedBy = dto.CreatedBy,
+        CreatedBy = authorId,
         Views = 0,
         AiTruth = dto.AiTruth,
         Justification = dto.Justification,
         AiModel = dto.AiModel,
         AiConfidence = dto.AiConfidence,
         AiClassificationDate = dto.AiClassificationDate,
-        FinalTruth = dto.FinalTruth,
-        IsVerified = dto.IsVerified,
-        VerifiedBy = dto.VerifiedBy,
-        VerificationDate = dto.VerificationDate,
+        IsVerified = false,
         Embedding = dto.Embedding
     };
+
+    public static void Verify(this News news, bool finalTruth, Guid adminId, DateTime date)
+    {
+        news.FinalTruth = finalTruth;
+        news.IsVerified = true;
+        news.VerifiedBy = adminId;
+        news.VerificationDate = date;
+    }
+
+    public static void ClearVerification(this News news)
+    {
+        news.FinalTruth = null;
+        news.IsVerified = false;
+        news.VerifiedBy = null;
+        news.VerificationDate = null;
+    }
 
     public static void ApplyUpdate(this News news, UpdateNewsDto dto)
     {
@@ -56,17 +69,11 @@ public static class NewsMapping
         news.Image = dto.Image;
         news.CategoryId = dto.CategoryId;
         news.ContentHash = dto.ContentHash;
-        news.CreatedBy = dto.CreatedBy;
-        news.Views = dto.Views;
         news.AiTruth = dto.AiTruth;
         news.Justification = dto.Justification;
         news.AiModel = dto.AiModel;
         news.AiConfidence = dto.AiConfidence;
         news.AiClassificationDate = dto.AiClassificationDate;
-        news.FinalTruth = dto.FinalTruth;
-        news.IsVerified = dto.IsVerified;
-        news.VerifiedBy = dto.VerifiedBy;
-        news.VerificationDate = dto.VerificationDate;
         news.Embedding = dto.Embedding;
     }
 }

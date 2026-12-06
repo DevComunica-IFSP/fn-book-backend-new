@@ -1,6 +1,7 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Security;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -20,18 +21,18 @@ public class NewsLikeService : INewsLikeService
         return likes.Select(l => l.ToResponseDto());
     }
 
-    public async Task<NewsLikeResponseDto?> CreateAsync(CreateNewsLikeDto dto)
+    public async Task<NewsLikeResponseDto?> CreateAsync(CreateNewsLikeDto dto, Actor actor)
     {
-        if (await _newsLikeRepository.ExistsAsync(dto.UserId, dto.NewsId))
+        if (await _newsLikeRepository.ExistsAsync(actor.UserId, dto.NewsId))
             return null;
 
-        var like = dto.ToEntity();
-        var created = await _newsLikeRepository.CreateAsync(like);
+        var created = await _newsLikeRepository.CreateAsync(dto.ToEntity(actor.UserId));
         return created.ToResponseDto();
     }
 
-    public async Task<bool> DeleteAsync(Guid userId, Guid newsId)
+    public async Task<bool> DeleteAsync(Guid userId, Guid newsId, Actor actor)
     {
+        actor.EnsureIsOwner(userId);
         return await _newsLikeRepository.DeleteAsync(userId, newsId);
     }
 }

@@ -4,5 +4,5 @@ namespace FnBook.Application.Interfaces;
 
 public interface IAuthenticationService
 {
-    Task<LoginResponseDto?> LoginAsync(LoginRequestDto request);
+    Task<LoginResult> LoginAsync(LoginRequestDto request, string? clientAddress);
 }

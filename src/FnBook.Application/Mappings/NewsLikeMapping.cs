@@ -11,9 +11,9 @@ public static class NewsLikeMapping
         NewsId = like.NewsId
     };
 
-    public static NewsLike ToEntity(this CreateNewsLikeDto dto) => new()
+    public static NewsLike ToEntity(this CreateNewsLikeDto dto, Guid userId) => new()
     {
-        UserId = dto.UserId,
+        UserId = userId,
         NewsId = dto.NewsId
     };
 }
