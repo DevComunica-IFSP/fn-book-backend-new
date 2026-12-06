@@ -1,5 +1,6 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
+using FnBook.Application.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 
@@ -35,39 +36,28 @@ public class NewsOriginsController : ControllerBase
     public async Task<IActionResult> GetByNewsId(Guid newsId) =>
         Ok(await _service.GetByNewsIdAsync(newsId));
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost]
     [ProducesResponseType(typeof(NewsOriginResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateNewsOriginDto dto)
     {
-        try
-        {
-            var origin = await _service.CreateAsync(dto);
-            return CreatedAtAction(nameof(GetById), new { id = origin.OrigemId }, origin);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+        var origin = await _service.CreateAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = origin.OrigemId }, origin);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(NewsOriginResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateNewsOriginDto dto)
     {
-        try
-        {
-            var origin = await _service.UpdateAsync(id, dto);
-            return origin is null ? NotFound() : Ok(origin);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+        var origin = await _service.UpdateAsync(id, dto);
+        return origin is null ? NotFound() : Ok(origin);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
