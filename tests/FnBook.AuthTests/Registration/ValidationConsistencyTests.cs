@@ -122,29 +122,62 @@ public class ValidationConsistencyTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(response, HttpStatusCode.BadRequest);
     }
 
-    /// <summary>O frontend envia a foto como data URL (base64); fotos de celular passam de vários MB.</summary>
-    [Fact]
-    public async Task Foto_de_perfil_grande_em_data_URL_e_aceita_no_cadastro_e_na_edicao()
+    private static string PhotoLink(int length)
+    {
+        const string prefix = "https://fnbook.test/fotos/";
+        const string suffix = ".jpg";
+        return prefix + new string('f', length - prefix.Length - suffix.Length) + suffix;
+    }
+
+    [Theory]
+    [InlineData(500, HttpStatusCode.Created)]
+    [InlineData(501, HttpStatusCode.BadRequest)]
+    public async Task Foto_de_perfil_no_cadastro_e_um_link_de_ate_500_caracteres(int length, HttpStatusCode expected)
     {
         var frontend = _api.CreateFrontend();
-        var photo = "data:image/jpeg;base64," + Convert.ToBase64String(new byte[5 * 1024 * 1024]);
-        var request = TestData.NewUser() with { ProfilePicture = photo };
+        var request = TestData.NewUser() with { ProfilePicture = PhotoLink(length) };
 
-        var register = await frontend.RegisterAsync(request);
-        await Expect.StatusAsync(register, HttpStatusCode.Created);
-        var created = await FrontendClient.ReadAsync<UserView>(register);
-        Assert.Equal(photo, created.ProfilePicture);
+        var response = await frontend.RegisterAsync(request);
 
-        await frontend.LoginAsync(request.Email, request.Password);
-        var newPhoto = "data:image/png;base64," + Convert.ToBase64String(new byte[2 * 1024 * 1024]);
-        var update = await frontend.PutAsync(ApiRoutes.User(created.Id), new
+        await Expect.StatusAsync(response, expected);
+        if (expected == HttpStatusCode.Created)
+            Assert.Equal(request.ProfilePicture, (await FrontendClient.ReadAsync<UserView>(response)).ProfilePicture);
+    }
+
+    [Fact]
+    public async Task Edicao_troca_a_foto_por_outro_link_e_recusa_link_acima_de_500_caracteres()
+    {
+        var frontend = _api.CreateFrontend();
+        var (request, session) = await frontend.RegisterAndLoginAsync();
+        var link = PhotoLink(120);
+
+        var valid = await frontend.PutAsync(ApiRoutes.User(session.User.Id), new
         {
             name = request.Name,
             email = request.Email,
-            profilePicture = newPhoto
+            profilePicture = link
+        });
+        var tooLong = await frontend.PutAsync(ApiRoutes.User(session.User.Id), new
+        {
+            name = request.Name,
+            email = request.Email,
+            profilePicture = PhotoLink(501)
         });
 
-        await Expect.StatusAsync(update, HttpStatusCode.OK);
-        Assert.Equal(newPhoto, (await _api.FindUserByEmailAsync(request.Email))!.ProfilePicture);
+        await Expect.StatusAsync(valid, HttpStatusCode.OK);
+        await Expect.StatusAsync(tooLong, HttpStatusCode.BadRequest);
+        Assert.Equal(link, (await _api.FindUserByEmailAsync(request.Email))!.ProfilePicture);
+    }
+
+    [Fact]
+    public async Task Foto_enviada_como_imagem_base64_e_recusada_com_400_e_nao_com_erro_do_banco()
+    {
+        var frontend = _api.CreateFrontend();
+        var photo = "data:image/jpeg;base64," + Convert.ToBase64String(new byte[64 * 1024]);
+
+        var response = await frontend.RegisterAsync(TestData.NewUser() with { ProfilePicture = photo });
+
+        await Expect.StatusAsync(response, HttpStatusCode.BadRequest);
+        Assert.Contains("profilePicture", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
     }
 }

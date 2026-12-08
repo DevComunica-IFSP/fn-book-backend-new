@@ -6,6 +6,7 @@ public static class UserRules
     public const int EmailMaxLength = 255;
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 128;
+    public const int ProfilePictureMaxLength = 500;
 
     /// <summary>
     /// Forma canônica do e-mail: sem espaços nas pontas e em minúsculas.

@@ -176,7 +176,8 @@ objeto completo do seu `id`; para os demais, `GET` devolve o **perfil público, 
 [Acesso e permissões](#acesso-e-permissões). E-mail já cadastrado (em qualquer caixa) retorna `400`,
 inclusive no `PUT`. O perfil é sempre `usuario`: um `userType` enviado no cadastro ou no `PUT` é ignorado.
 A senha é enviada somente no cadastro; senha e hash nunca são retornados. `stateId` e `profilePicture`
-aceitam `null`. `createdAt` e `updatedAt` são definidos pelo servidor. `DELETE` exclui o registro;
+aceitam `null`. `profilePicture` é o **link** (URL) da imagem, com até 500 caracteres; a imagem
+em si (base64) não é aceita e retorna `400`, no `POST` e no `PUT`. `createdAt` e `updatedAt` são definidos pelo servidor. `DELETE` exclui o registro;
 não é uma operação de desativação.
 
 ### Corpo do POST
