@@ -7,6 +7,7 @@ using FnBook.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FnBook.Infrastructure;
 
@@ -46,6 +47,12 @@ public static class DependencyInjection
         services.AddScoped<IUfService, UfService>();
         services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<INewsLikeRepository, NewsLikeRepository>();
+        services.AddScoped<INewsLikeService, NewsLikeService>();
+        services.AddScoped<ICommentLikeRepository, CommentLikeRepository>();
+        services.AddScoped<ICommentLikeService, CommentLikeService>();
 
         services.AddScoped<ICommentReportRepository, CommentReportRepository>();
         services.AddScoped<ICommentReportService, CommentReportService>();
@@ -57,6 +64,11 @@ public static class DependencyInjection
         services.AddScoped<ISimilarNewsService, SimilarNewsService>();
 
         services.AddScoped<IPasswordHashService, PasswordHashService>();
+
+        services.AddMemoryCache();
+        services.TryAddSingleton(TimeProvider.System);
+        services.Configure<LoginThrottleOptions>(configuration.GetSection(LoginThrottleOptions.SectionName));
+        services.AddSingleton<ILoginThrottle, MemoryLoginThrottle>();
 
         return services;
     }

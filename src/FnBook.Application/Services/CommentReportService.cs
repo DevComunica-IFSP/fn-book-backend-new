@@ -1,7 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Security;
+using FnBook.Application.Validation;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -17,29 +18,25 @@ public class CommentReportService(ICommentReportRepository repository, ICommentR
     public async Task<IEnumerable<CommentReportResponseDto>> GetByCommentIdAsync(Guid commentId) =>
         (await repository.GetByCommentIdAsync(commentId)).Select(e => e.ToResponseDto());
 
-    public async Task<CommentReportResponseDto> CreateAsync(CreateCommentReportDto dto)
+    public async Task<CommentReportResponseDto> CreateAsync(CreateCommentReportDto dto, Actor actor)
     {
-        await ValidateAsync(dto);
-        return (await repository.CreateAsync(dto.ToEntity())).ToResponseDto();
+        DtoValidator.Validate(dto);
+        if (dto.CommentId == Guid.Empty || await commentRepository.GetByIdAsync(dto.CommentId) is null)
+            throw new ArgumentException("Comentário não encontrado.");
+        if (await userRepository.GetByIdAsync(actor.UserId) is null)
+            throw new ArgumentException("Usuário não encontrado.");
+
+        return (await repository.CreateAsync(dto.ToEntity(actor.UserId))).ToResponseDto();
     }
 
     public async Task<CommentReportResponseDto?> UpdateAsync(Guid id, UpdateCommentReportDto dto)
     {
         var entity = await repository.GetByIdAsync(id);
         if (entity is null) return null;
-        await ValidateAsync(dto);
+        DtoValidator.Validate(dto);
         entity.ApplyUpdate(dto);
         return (await repository.UpdateAsync(entity)).ToResponseDto();
     }
 
     public Task<bool> DeleteAsync(Guid id) => repository.DeleteAsync(id);
-
-    private async Task ValidateAsync(CreateCommentReportDto dto)
-    {
-        Validator.ValidateObject(dto, new ValidationContext(dto), validateAllProperties: true);
-        if (dto.CommentId == Guid.Empty || await commentRepository.GetByIdAsync(dto.CommentId) is null)
-            throw new ArgumentException("Comentário não encontrado.");
-        if (dto.UserId == Guid.Empty || await userRepository.GetByIdAsync(dto.UserId) is null)
-            throw new ArgumentException("Usuário não encontrado.");
-    }
 }

@@ -14,19 +14,17 @@ public static class CommentReportMapping
         Date = entity.Date,
     };
 
-    public static CommentReport ToEntity(this CreateCommentReportDto dto) => new()
+    public static CommentReport ToEntity(this CreateCommentReportDto dto, Guid reporterId) => new()
     {
         Id = Guid.NewGuid(),
         CommentId = dto.CommentId,
-        UserId = dto.UserId,
+        UserId = reporterId,
         Reason = dto.Reason,
         Date = DateTime.UtcNow,
     };
 
     public static void ApplyUpdate(this CommentReport entity, UpdateCommentReportDto dto)
     {
-        entity.CommentId = dto.CommentId;
-        entity.UserId = dto.UserId;
         entity.Reason = dto.Reason;
     }
 }

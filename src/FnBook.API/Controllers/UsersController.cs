@@ -1,11 +1,15 @@
+using FnBook.API.Authentication;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
+using FnBook.Application.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;
@@ -17,69 +21,61 @@ public class UsersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<UserResponseDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll()
-    {
-        var users = await _userService.GetAllAsync();
-        return Ok(users);
-    }
+    [ProducesResponseType(typeof(IEnumerable<PublicUserDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll() => User.ToActor().IsAdmin
+        ? Ok(await _userService.GetAllAsync())
+        : Ok(await _userService.GetAllPublicAsync());
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PublicUserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id)
     {
-        var user = await _userService.GetByIdAsync(id);
-        if (user is null)
-            return NotFound();
+        object? user = User.ToActor().CanManage(id)
+            ? await _userService.GetByIdAsync(id)
+            : await _userService.GetPublicByIdAsync(id);
 
-        return Ok(user);
+        return user is null ? NotFound() : Ok(user);
     }
 
+    [AllowAnonymous]
     [HttpPost]
     [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateUserDto dto)
     {
-        try
-        {
-            var user = await _userService.CreateAsync(dto);
-            return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+        var user = await _userService.CreateAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
     }
 
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserDto dto)
     {
-        try
-        {
-            var user = await _userService.UpdateAsync(id, dto);
-            if (user is null)
-                return NotFound();
+        var user = await _userService.UpdateAsync(id, dto, User.ToActor());
+        return user is null ? NotFound() : Ok(user);
+    }
 
-            return Ok(user);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPut("{id:guid}/role")]
+    [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateRole(Guid id, [FromBody] UpdateUserRoleDto dto)
+    {
+        var user = await _userService.UpdateRoleAsync(id, dto, User.ToActor());
+        return user is null ? NotFound() : Ok(user);
     }
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        var deleted = await _userService.DeleteAsync(id);
-        if (!deleted)
-            return NotFound();
-
-        return NoContent();
-    }
+    public async Task<IActionResult> Delete(Guid id) =>
+        await _userService.DeleteAsync(id, User.ToActor()) ? NoContent() : NotFound();
 }

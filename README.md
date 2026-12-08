@@ -5,6 +5,11 @@ O desenvolvimento local usa **SQLite** e a produção usa **Azure SQL Database**
 pela configuração `Database:Provider`. As credenciais não ficam no repositório: use
 **user-secrets** no desenvolvimento e **variáveis de ambiente** na implantação.
 
+## Referência para o frontend
+
+Consulte [todas as rotas da API](API_ROUTES.md), com exemplos de JSON, parâmetros,
+códigos HTTP e observações para integração.
+
 ## Estrutura
 
 ```
@@ -97,12 +102,85 @@ coloque a connection string em `appsettings*.json`, no `Dockerfile` ou no
 
 ## Rodar local (host)
 
+Configure uma chave de assinatura JWT (mínimo de 32 bytes UTF-8). A aplicação não embarca segredo: use variável de ambiente ou user-secrets.
+
+```bash
+export Jwt__SigningKey="$(openssl rand -base64 48)"
+```
+
+O CORS para desenvolvimento já está configurado em `src/FnBook.API/appsettings.Development.json` (`http://localhost:5173`). Se precisar de outra origem, defina `Cors__Origins__0` (ou ajuste a configuração).
+
+Então:
+
 ```bash
 dotnet restore FnBook.sln
 dotnet build FnBook.sln
 dotnet tool restore
 dotnet run --project src/FnBook.API
 ```
+
+## Rodar com Docker Compose
+
+Copie `.env.example` para `.env` e defina pelo menos `Jwt__SigningKey` (obrigatória no `docker-compose.yml`):
+
+```bash
+cp .env.example .env
+# edite .env e defina Jwt__SigningKey
+docker compose up --build
+```
+
+## Autenticação e perfis
+
+Login por e-mail e senha emite um access token JWT (HS256). Regras completas de acesso por rota em
+[API_ROUTES.md](API_ROUTES.md#acesso-e-permissões). Configurações:
+
+| Chave | Padrão | Uso |
+| --- | --- | --- |
+| `Jwt:SigningKey` | — (obrigatória, ≥ 32 bytes) | Assinatura dos tokens. A API não inicia sem ela. |
+| `Jwt:Issuer` / `Jwt:Audience` | `FnBook.API` / `FnBook.Client` | Emissor e audiência do token. |
+| `Jwt:ExpirationMinutes` | `30` | Validade do token (1 a 1440). |
+| `Cors:Origins` | — (obrigatória) | Origens do frontend. |
+| `Admin:Emails` | vazio | E-mails promovidos a `admin` ao iniciar a API. |
+| `Login:MaxFailedAttempts` | `10` | Senhas erradas (mesmo e-mail e IP) antes do bloqueio. |
+| `Login:LockoutMinutes` | `15` | Janela de contagem e duração do bloqueio (resposta `429`). |
+
+### Como criar um admin
+
+Não existe rota pública para virar admin: o cadastro sempre cria `usuario`, e o `userType`
+enviado no corpo é ignorado. O primeiro admin vem da configuração do servidor; os seguintes
+podem ser promovidos por um admin.
+
+**1. Cadastre a conta normalmente** (pelo site ou pela API):
+
+```bash
+curl -X POST http://localhost:5000/api/Users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Admin","email":"admin@exemplo.com","password":"uma-senha-forte"}'
+```
+
+**2. Informe o e-mail em `Admin:Emails`**, do jeito que for rodar a API. Maiúsculas e espaços
+nas pontas não importam. Para mais de um admin, use `__1`, `__2`...
+
+- Docker (o `docker-compose.yml` já repassa a variável):
+  ```bash
+  export Admin__Emails__0="admin@exemplo.com"
+  ```
+- Local (`dotnet run`): a mesma variável de ambiente, ou em `appsettings.Development.json`:
+  ```json
+  "Admin": { "Emails": [ "admin@exemplo.com" ] }
+  ```
+
+**3. Reinicie a API** (`docker compose up --build -d` ou `dotnet run` de novo). A promoção roda
+na inicialização, logo depois das migrations, e o log mostra
+`1 conta(s) promovida(s) a admin a partir de Admin:Emails`. Se a conta ainda não existia nesse
+momento, nada acontece: cadastre e reinicie.
+
+**4. Faça login de novo.** O perfil vai dentro do token, então um token emitido antes da
+promoção continua `usuario` até expirar. Confira em `GET /api/Auth/me`: `"userType": "admin"`.
+
+**5. Outros admins:** com o token de admin, chame
+`PUT /api/Users/{id}/role` com `{"userType":"admin"}` (ou `"usuario"` para rebaixar). Tirar
+um e-mail de `Admin:Emails` não rebaixa a conta; use essa rota.
 
 O SQLite local fica em `src/FnBook.API/fnbook.db`. A API aplica as migrations SQLite ao
 iniciar. O arquivo do banco é ignorado pelo Git.
@@ -129,6 +207,11 @@ sessão ou use um arquivo `.env` local (ignorado pelo Git) e carregue com
 
 ## Rodar via Docker
 
+Execute:
+```bash
+export Jwt__SigningKey="CHAVE"
+```
+Então:
 ```bash
 cp .env.example .env
 # edite o .env conforme o ambiente
@@ -263,10 +346,12 @@ em cascata. Não há status ou campos de moderação nos DTOs e na entidade de c
 ### Senhas
 
 Novos cadastros usam o `PasswordHasher` do ASP.NET Identity (PBKDF2, salt aleatório,
-210.000 iterações), com formato versionado e serviço de verificação disponível para
-o futuro login. A senha e seu hash não são expostos nos DTOs de resposta.
-Senhas vazias são rejeitadas. Valores antigos em Base64 não são convertidos nem
-aceitos pelo novo verificador; o tratamento dessas contas fica para a implementação do login.
+210.000 iterações), com formato versionado, verificado no login. A senha e o hash
+nunca são expostos nas respostas nem no token.
+
+Senhas novas precisam ter de 8 a 128 caracteres e não podem ser só espaços. O login não
+aplica essa política (só exige a senha), para que contas antigas continuem entrando.
+Valores antigos em Base64 não são convertidos nem aceitos pelo verificador.
 
 ### Banco de dados
 
@@ -290,10 +375,15 @@ no ambiente do Azure antes de uso em produção.
 ```bash
 dotnet build FnBook.sln
 dotnet run --project tests/FnBook.IntegrationTests
+dotnet test tests/FnBook.AuthTests
 ```
 
+`tests/FnBook.AuthTests` (xUnit) sobe a API completa em memória e testa autenticação, JWT,
+autorização, CORS e jornadas do frontend. Ver [tests/FnBook.AuthTests/README.md](tests/FnBook.AuthTests/README.md).
+
 Os testes de integração são um executável sem dependências adicionais de framework
-de testes. Aplicam o histórico completo de migrations SQLite em memória e verificam CRUD,
+de testes.
+Aplicam o histórico completo de migrations SQLite em memória e verificam CRUD,
 filtros, referências, publicação e exclusão de comentários, respostas dos controllers e hash de senha.
 Falhas encerram o processo com erro, sem alterar o banco da aplicação.
 Os testes não acessam o Azure e não substituem uma validação das migrations SQL Server
@@ -317,6 +407,4 @@ no banco real.
 
 ## Pendências
 
-- Uf (em andamento, outro integrante)
-- Origem (em andamento, outro integrante)
-- Autenticação/login (JWT)
+- Refresh token e revogação de tokens (hoje o token vale até expirar).

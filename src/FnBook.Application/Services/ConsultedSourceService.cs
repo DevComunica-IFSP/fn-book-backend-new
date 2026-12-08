@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
+using FnBook.Application.Validation;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -36,7 +36,7 @@ public class ConsultedSourceService(IConsultedSourceRepository repository, INews
 
     private async Task ValidateAsync(CreateConsultedSourceDto dto)
     {
-        Validator.ValidateObject(dto, new ValidationContext(dto), validateAllProperties: true);
+        DtoValidator.Validate(dto);
         if (dto.NewsId == Guid.Empty || await newsRepository.GetByIdAsync(dto.NewsId) is null)
             throw new ArgumentException("Notícia não encontrada.");
         if (!Uri.TryCreate(dto.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))

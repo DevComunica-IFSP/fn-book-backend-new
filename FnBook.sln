@@ -21,6 +21,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FnBook.DataMigration", "tools\FnBook.DataMigration\FnBook.DataMigration.csproj", "{3985E0EB-9BAA-4DCE-9C8D-2555699CDE8E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FnBook.AuthTests", "tests\FnBook.AuthTests\FnBook.AuthTests.csproj", "{95C2CD85-1540-42AE-97FB-1F496527DF2B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -115,6 +117,18 @@ Global
 		{3985E0EB-9BAA-4DCE-9C8D-2555699CDE8E}.Release|x64.Build.0 = Release|Any CPU
 		{3985E0EB-9BAA-4DCE-9C8D-2555699CDE8E}.Release|x86.ActiveCfg = Release|Any CPU
 		{3985E0EB-9BAA-4DCE-9C8D-2555699CDE8E}.Release|x86.Build.0 = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|x64.Build.0 = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Debug|x86.Build.0 = Debug|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|x64.ActiveCfg = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|x64.Build.0 = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|x86.ActiveCfg = Release|Any CPU
+		{95C2CD85-1540-42AE-97FB-1F496527DF2B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

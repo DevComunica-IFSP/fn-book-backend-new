@@ -1,11 +1,14 @@
 using FnBook.Application.DTOs;
 using FnBook.Application.Interfaces;
+using FnBook.Application.Security;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FnBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class UfsController : ControllerBase
 {
     private readonly IUfService _service;
@@ -17,17 +20,20 @@ public class UfsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<UfResponseDto>), StatusCodes.Status200OK)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll() => Ok(await _service.GetAllAsync());
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(UfResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid id)
     {
         var uf = await _service.GetByIdAsync(id);
         return uf is null ? NotFound() : Ok(uf);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost]
     [ProducesResponseType(typeof(UfResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -39,16 +45,13 @@ public class UfsController : ControllerBase
             var uf = await _service.CreateAsync(dto);
             return CreatedAtAction(nameof(GetById), new { id = uf.UfId }, uf);
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
         catch (InvalidOperationException ex)
         {
             return Conflict(new { error = ex.Message });
         }
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(UfResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -61,16 +64,13 @@ public class UfsController : ControllerBase
             var uf = await _service.UpdateAsync(id, dto);
             return uf is null ? NotFound() : Ok(uf);
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
         catch (InvalidOperationException ex)
         {
             return Conflict(new { error = ex.Message });
         }
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
