@@ -15,6 +15,8 @@ public record CreateUserDto
     [NewPassword]
     public string Password { get; init; } = string.Empty;
 
+    [StringLength(UserRules.ProfilePictureMaxLength,
+        ErrorMessage = "A foto de perfil deve ser um link com até 500 caracteres.")]
     public string? ProfilePicture { get; init; }
 
     public Guid? StateId { get; init; }
@@ -29,6 +31,8 @@ public record UpdateUserDto
     [UserEmail]
     public string Email { get; init; } = string.Empty;
 
+    [StringLength(UserRules.ProfilePictureMaxLength,
+        ErrorMessage = "A foto de perfil deve ser um link com até 500 caracteres.")]
     public string? ProfilePicture { get; init; }
 
     public Guid? StateId { get; init; }
