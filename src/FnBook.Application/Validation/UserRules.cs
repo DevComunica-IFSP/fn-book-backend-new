@@ -8,9 +8,5 @@ public static class UserRules
     public const int PasswordMaxLength = 128;
     public const int ProfilePictureMaxLength = 500;
 
-    /// <summary>
-    /// Forma canônica do e-mail: sem espaços nas pontas e em minúsculas.
-    /// Todo e-mail é normalizado antes de ser gravado ou consultado.
-    /// </summary>
     public static string NormalizeEmail(string? email) => (email ?? string.Empty).Trim().ToLowerInvariant();
 }

@@ -6,6 +6,7 @@ public interface IUserRepository
 {
     Task<IEnumerable<User>> GetAllAsync();
     Task<User?> GetByIdAsync(Guid id);
+    Task<IReadOnlyList<User>> GetByIdsAsync(IEnumerable<Guid> ids);
     Task<User?> GetByEmailAsync(string email);
     Task<User> CreateAsync(User user);
     Task<User> UpdateAsync(User user);

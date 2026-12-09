@@ -6,7 +6,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FnBook.AuthTests.Jwt;
 
-/// <summary>Validação do token pela API, usando GET /api/Auth/me como rota protegida.</summary>
 [Trait("Area", "JWT")]
 public class TokenValidationTests : IClassFixture<FnBookApiFactory>
 {

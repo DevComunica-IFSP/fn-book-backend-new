@@ -6,10 +6,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FnBook.AuthTests.Infrastructure;
 
-/// <summary>
-/// Forja tokens JWT para testar a validação da API (expirados, assinados com outra
-/// chave, emissor errado, "alg: none" etc.).
-/// </summary>
 public static class TestTokens
 {
     public sealed record Spec
@@ -56,7 +52,6 @@ public static class TestTokens
         return handler.WriteToken(token);
     }
 
-    /// <summary>Token sem assinatura ("alg": "none") — deve ser sempre recusado.</summary>
     public static string Unsigned(Spec spec)
     {
         var header = new { alg = "none", typ = "JWT" };
@@ -73,7 +68,6 @@ public static class TestTokens
         return $"{Base64Url(JsonSerializer.SerializeToUtf8Bytes(header))}.{Base64Url(JsonSerializer.SerializeToUtf8Bytes(payload))}.";
     }
 
-    /// <summary>Altera o payload de um token válido mantendo a assinatura original.</summary>
     public static string TamperPayload(string token, Action<Dictionary<string, JsonElement>> change)
     {
         var parts = token.Split('.');
@@ -83,7 +77,6 @@ public static class TestTokens
         return string.Join('.', parts);
     }
 
-    /// <summary>Lê header e payload do JWT sem validar (o que qualquer um consegue fazer).</summary>
     public static (JsonElement Header, JsonElement Payload) Decode(string token)
     {
         var parts = token.Split('.');

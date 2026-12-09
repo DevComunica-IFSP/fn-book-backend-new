@@ -28,7 +28,6 @@ public abstract record LoginResult
 
     public sealed record Succeeded(LoginResponseDto Response) : LoginResult;
 
-    /// <summary>E-mail inexistente, senha errada ou conta inativa: sempre a mesma resposta.</summary>
     public sealed record InvalidCredentials : LoginResult;
 
     public sealed record LockedOut(TimeSpan RetryAfter) : LoginResult;

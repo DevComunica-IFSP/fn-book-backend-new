@@ -5,10 +5,6 @@ using FnBook.Infrastructure.Security;
 
 namespace FnBook.AuthTests.Authorization;
 
-/// <summary>
-/// Perfil admin: definido por "Admin:Emails" (ou por outro admin), administra qualquer
-/// recurso e é o único que escreve nos dados de referência e modera denúncias.
-/// </summary>
 [Trait("Area", "Autorizacao")]
 public class AdminTests : IClassFixture<FnBookApiFactory>
 {
@@ -23,8 +19,6 @@ public class AdminTests : IClassFixture<FnBookApiFactory>
             await author.PostAsync(ApiRoutes.Comments, TestData.NewComment(news.Id)));
         return (news, comment);
     }
-
-    // ---------- Configuração ----------
 
     [Fact]
     public async Task Emails_de_Admin_Emails_sao_promovidos_mesmo_com_espacos_e_maiusculas()
@@ -48,8 +42,6 @@ public class AdminTests : IClassFixture<FnBookApiFactory>
 
         Assert.Equal("admin", me.UserType);
     }
-
-    // ---------- Usuários ----------
 
     [Fact]
     public async Task Admin_lista_usuarios_com_email()
@@ -119,8 +111,6 @@ public class AdminTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(response, HttpStatusCode.BadRequest);
     }
 
-    // ---------- Moderação ----------
-
     [Fact]
     public async Task Admin_pode_apagar_comentario_e_noticia_de_qualquer_usuario()
     {
@@ -153,8 +143,6 @@ public class AdminTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(await bob.GetAsync("/api/CommentReports"), HttpStatusCode.Forbidden);
         await Expect.StatusAsync(await admin.GetAsync("/api/CommentReports"), HttpStatusCode.OK);
     }
-
-    // ---------- Dados de referência ----------
 
     public static TheoryData<string, object> ReferenceWrites => new()
     {
@@ -190,8 +178,6 @@ public class AdminTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(await admin.PutAsync($"{ApiRoutes.Categories}/{id}", new { name = "Renomeada" }), HttpStatusCode.OK);
         await Expect.StatusAsync(await admin.DeleteAsync($"{ApiRoutes.Categories}/{id}"), HttpStatusCode.NoContent);
     }
-
-    // ---------- Notificações ----------
 
     [Fact]
     public async Task Notificacao_criada_pelo_admin_so_e_lida_e_marcada_pelo_destinatario()

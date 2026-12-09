@@ -30,20 +30,20 @@ public class NewsService : INewsService
 
     public async Task<NewsResponseDto> CreateAsync(CreateNewsDto dto, Actor actor)
     {
+        DtoValidator.Validate(dto);
         var created = await _newsRepository.CreateAsync(dto.ToEntity(actor.UserId));
         return created.ToResponseDto();
     }
 
-    /// <remarks>Notícias sem autor (createdBy nulo) só podem ser alteradas por admin.</remarks>
     public async Task<NewsResponseDto?> UpdateAsync(Guid id, UpdateNewsDto dto, Actor actor)
     {
+        DtoValidator.Validate(dto);
         var news = await _newsRepository.GetByIdAsync(id);
         if (news is null)
             return null;
 
         actor.EnsureCanManage(news.CreatedBy);
 
-        // O veredito vale para o conteúdo que o admin leu: se o título ou o texto mudam, ele cai.
         if (news.Title != dto.Title || news.Text != dto.Text)
             news.ClearVerification();
 
@@ -66,6 +66,10 @@ public class NewsService : INewsService
         var updated = await _newsRepository.UpdateAsync(news);
         return updated.ToResponseDto();
     }
+
+    public Task<int?> RegisterViewAsync(Guid id, Actor actor) => _newsRepository.RegisterViewAsync(id, actor.UserId);
+
+    public Task<int?> RegisterShareAsync(Guid id, Actor actor) => _newsRepository.RegisterShareAsync(id, actor.UserId);
 
     public async Task<bool> DeleteAsync(Guid id, Actor actor)
     {

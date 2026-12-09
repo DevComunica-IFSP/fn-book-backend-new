@@ -13,6 +13,7 @@ public static class UserMapping
         Name = user.Name,
         Email = user.Email,
         ProfilePicture = user.ProfilePicture,
+        BirthDate = user.BirthDate,
         StateId = user.StateId,
         UserType = user.UserType,
         ContributorScore = user.ContributorScore,
@@ -38,6 +39,7 @@ public static class UserMapping
         Email = UserRules.NormalizeEmail(dto.Email),
         PasswordHash = string.Empty,
         ProfilePicture = dto.ProfilePicture,
+        BirthDate = dto.BirthDate,
         StateId = dto.StateId,
         UserType = Roles.User,
         CreatedAt = DateTime.UtcNow
@@ -48,6 +50,7 @@ public static class UserMapping
         user.Name = dto.Name.Trim();
         user.Email = UserRules.NormalizeEmail(dto.Email);
         user.ProfilePicture = dto.ProfilePicture;
+        user.BirthDate = dto.BirthDate;
         user.StateId = dto.StateId;
         user.UpdatedAt = DateTime.UtcNow;
     }

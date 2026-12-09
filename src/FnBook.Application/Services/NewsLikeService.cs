@@ -9,10 +9,12 @@ namespace FnBook.Application.Services;
 public class NewsLikeService : INewsLikeService
 {
     private readonly INewsLikeRepository _newsLikeRepository;
+    private readonly INewsRepository _newsRepository;
 
-    public NewsLikeService(INewsLikeRepository newsLikeRepository)
+    public NewsLikeService(INewsLikeRepository newsLikeRepository, INewsRepository newsRepository)
     {
         _newsLikeRepository = newsLikeRepository;
+        _newsRepository = newsRepository;
     }
 
     public async Task<IEnumerable<NewsLikeResponseDto>> GetByNewsIdAsync(Guid newsId)
@@ -23,6 +25,9 @@ public class NewsLikeService : INewsLikeService
 
     public async Task<NewsLikeResponseDto?> CreateAsync(CreateNewsLikeDto dto, Actor actor)
     {
+        if (await _newsRepository.GetByIdAsync(dto.NewsId) is null)
+            throw new ArgumentException("Notícia não encontrada.");
+
         if (await _newsLikeRepository.ExistsAsync(actor.UserId, dto.NewsId))
             return null;
 

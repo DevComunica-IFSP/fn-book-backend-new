@@ -3,7 +3,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Jwt;
 
-/// <summary>Conteúdo do token emitido no login (header, claims, tempos).</summary>
 [Trait("Area", "JWT")]
 public class TokenIssuanceTests : IClassFixture<FnBookApiFactory>
 {
@@ -94,8 +93,6 @@ public class TokenIssuanceTests : IClassFixture<FnBookApiFactory>
 
         var names = payload.EnumerateObject().Select(p => p.Name).ToList();
 
-        // Claims como "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"
-        // duplicam 'sub'/'email', aumentam o token e criam duas fontes de verdade para o ID.
         Assert.DoesNotContain(names, n => n.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(names.Count, names.Distinct().Count());
         Assert.Equal(JsonValueKind.String, payload.GetProperty("email").ValueKind);

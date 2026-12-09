@@ -18,6 +18,7 @@ public class CommentLikesController : ControllerBase
         _commentLikeService = commentLikeService;
     }
 
+    [HttpGet("by-comment/{commentId:guid}")]
     [HttpGet("comentario/{commentId:guid}")]
     [ProducesResponseType(typeof(IEnumerable<CommentLikeResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByComment(Guid commentId) =>

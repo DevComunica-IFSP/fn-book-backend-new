@@ -10,6 +10,7 @@ public class News
     public string? ContentHash { get; set; }
     public Guid? CreatedBy { get; set; }
     public int Views { get; set; }
+    public int Shares { get; set; }
     public bool? AiTruth { get; set; }
     public string? Justification { get; set; }
     public string? AiModel { get; set; }

@@ -14,8 +14,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-// Executable integration tests without additional test framework dependencies.
-// Apply the complete migration history only to isolated in-memory databases.
 await using var connection = new SqliteConnection("Data Source=:memory:");
 await connection.OpenAsync();
 var services = new ServiceCollection();
@@ -69,8 +67,6 @@ await db.SaveChangesAsync();
 var comments = sp.GetRequiredService<ICommentService>();
 var comment = await comments.CreateAsync(new CreateCommentDto { NewsId = news.Id, Text = "Comentário" }, actor);
 Check(comment.UserId == user.Id, "Comment author comes from the actor");
-// Construct these controllers through DI to cover the activation failures that
-// prevented categories and likes from being served by the API.
 var categoriesController = AsUser(ActivatorUtilities.CreateInstance<CategoriesController>(sp), admin);
 var createdCategory = (CreatedAtActionResult)await categoriesController.Create(new CreateCategoryDto { Name = "Categoria de teste" });
 var category = (CategoryResponseDto)createdCategory.Value!;
@@ -165,7 +161,6 @@ Check(await reports.DeleteAsync(report.Id) && !await reports.DeleteAsync(report.
 Check(await notifications.DeleteAsync(notification.Id) && !await notifications.DeleteAsync(notification.Id), "Notification deletion and missing record");
 Check(await sources.DeleteAsync(source.Id) && !await sources.DeleteAsync(source.Id), "Source deletion and missing record");
 Check(await similar.DeleteAsync(news.Id, other.Id) && !await similar.DeleteAsync(news.Id, other.Id), "Composite key deletion and missing record");
-// Removing a published comment also removes dependent reports and notifications.
 await reports.CreateAsync(reportDto, actor);
 await notifications.CreateAsync(notificationDto);
 Check(await controller.Delete(comment.Id) is NoContentResult, "Comment deletion gives 204");
@@ -175,13 +170,36 @@ Check(!(await comments.GetAllAsync()).Any(c => c.Id == comment.Id), "Deleted com
 Check(!(await reports.GetByCommentIdAsync(comment.Id)).Any(), "Comment reports deleted in cascade");
 Check(!(await notifications.GetByUserIdAsync(user.Id, actor)).Any(), "Comment notifications deleted in cascade");
 Check(await controller.Delete(comment.Id) is NotFoundResult, "Deleting missing comment gives 404");
-// Verify that both news FKs are enforced by SQLite, independently of service validation.
 db.SimilarNews.Add(new SimilarNews { NewsId = news.Id, SimilarNewsId = Guid.NewGuid(), Similarity = 0.5m, Date = DateTime.UtcNow });
 await Throws<DbUpdateException>(() => db.SaveChangesAsync());
 db.ChangeTracker.Clear();
+var newsService = sp.GetRequiredService<INewsService>();
+var replier = new Actor(secondUser.Id, IsAdmin: false);
+Check(await newsService.RegisterViewAsync(news.Id, actor) == 1, "View increments in the database");
+Check(await newsService.RegisterViewAsync(news.Id, actor) == 1, "Same user counts one view");
+Check(await newsService.RegisterViewAsync(news.Id, replier) == 2, "Another user counts another view");
+Check(await newsService.RegisterShareAsync(news.Id, actor) == 1 && await newsService.RegisterShareAsync(news.Id, actor) == 1, "Same user counts one share");
+Check(await newsService.RegisterViewAsync(Guid.NewGuid(), actor) is null, "Counter of missing news");
+Check(await db.NewsInteractions.CountAsync(i => i.NewsId == news.Id && i.Type == NewsInteractionTypes.View) == 2, "One stored view per user");
+var root = await comments.CreateAsync(new CreateCommentDto { NewsId = news.Id, Text = "Raiz" }, actor);
+await comments.CreateAsync(new CreateCommentDto { NewsId = news.Id, ParentCommentId = root.Id, Text = "Resposta" }, replier);
+await comments.CreateAsync(new CreateCommentDto { NewsId = news.Id, ParentCommentId = root.Id, Text = "Outra" }, replier);
+await comments.CreateAsync(new CreateCommentDto { NewsId = news.Id, ParentCommentId = root.Id, Text = "Própria" }, actor);
+await sp.GetRequiredService<ICommentLikeService>().CreateAsync(new CreateCommentLikeDto { CommentId = root.Id }, replier);
+var inbox = (await notifications.GetByUserIdAsync(user.Id, actor)).ToList();
+Check(inbox.Count == 2, "Replies and likes from others notify the author once per type");
+Check(inbox.Single(n => n.Type == NotificationTypes.Reply).Quantity == 2, "Unread replies are grouped");
+Check(inbox.Single(n => n.Type == NotificationTypes.Like).CommentId == root.Id, "Like notification points to the liked comment");
+await Throws<ForbiddenAccessException>(() => notifications.MarkAllAsReadAsync(user.Id, replier));
+Check(await notifications.MarkAllAsReadAsync(user.Id, actor) == 2, "Mark all as read updates every unread notification");
+Check((await notifications.GetByUserIdAsync(user.Id, actor)).All(n => n.IsRead), "Notifications read");
+await Throws<ArgumentException>(() => comments.CreateAsync(new CreateCommentDto { NewsId = other.Id, ParentCommentId = root.Id, Text = "X" }, actor));
+await Throws<ArgumentException>(() => comments.CreateAsync(new CreateCommentDto { NewsId = Guid.NewGuid(), Text = "X" }, actor));
+await sp.GetRequiredService<INewsLikeService>().CreateAsync(new CreateNewsLikeDto { NewsId = news.Id }, actor);
+var counts = await sp.GetRequiredService<ILikeCountService>().GetAsync([other.Id, news.Id], [root.Id, Guid.NewGuid()]);
+Check(counts.NewsCounts.SequenceEqual([0, 1]) && counts.CommentCounts.SequenceEqual([1, 0]), "Like counts follow the requested order");
 Console.WriteLine($"Passed {assertions} integration assertions (SQLite, services, controllers and password hashing).");
 
-// Controllers read the identity from the access token; simulate an authenticated request.
 static T AsUser<T>(T controller, Actor actor) where T : ControllerBase
 {
     var claims = new List<Claim> { new(FnBookClaims.UserId, actor.UserId.ToString()) };

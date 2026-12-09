@@ -24,6 +24,12 @@ public class UserRepository : IUserRepository
         return await _context.Users.FindAsync(id);
     }
 
+    public async Task<IReadOnlyList<User>> GetByIdsAsync(IEnumerable<Guid> ids)
+    {
+        var userIds = ids.Distinct().ToArray();
+        return await _context.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToListAsync();
+    }
+
     public async Task<User?> GetByEmailAsync(string email)
     {
         return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);

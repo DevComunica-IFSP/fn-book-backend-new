@@ -1,9 +1,5 @@
 namespace FnBook.AuthTests.Infrastructure;
 
-// Contratos vistos pelo FRONTEND (camelCase, conforme API_ROUTES.md).
-// São propositalmente independentes dos DTOs de produção: se a API mudar o
-// formato da resposta, estes testes acusam a quebra de contrato.
-
 public static class ApiRoutes
 {
     public const string Login = "/api/Auth/login";
@@ -14,13 +10,18 @@ public static class ApiRoutes
     public const string Categories = "/api/Categories";
     public const string Ufs = "/api/Ufs";
     public const string NewsLikes = "/api/news-likes";
+    public const string CommentLikes = "/api/comment-likes";
+    public const string LikeCounts = "/api/like-counts";
     public const string Notifications = "/api/Notifications";
 
     public static string User(Guid id) => $"{Users}/{id}";
     public static string Comment(Guid id) => $"{Comments}/{id}";
     public static string NewsItem(Guid id) => $"{News}/{id}";
     public static string NewsVerification(Guid id) => $"{News}/{id}/verification";
+    public static string NewsViews(Guid id) => $"{News}/{id}/views";
+    public static string NewsShares(Guid id) => $"{News}/{id}/shares";
     public static string NotificationsOf(Guid userId) => $"{Notifications}/by-user/{userId}";
+    public static string ReadAllNotificationsOf(Guid userId) => $"{NotificationsOf(userId)}/read";
 }
 
 public record RegisterRequest(
@@ -43,7 +44,8 @@ public record UserView(
     int ContributorScore,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    DateOnly? BirthDate = null);
 
 public record LoginResponse(
     string AccessToken,
@@ -64,3 +66,9 @@ public record NewsVerificationView(Guid Id, string Title, string Text, Guid? Cre
 public record CommentView(Guid Id, Guid UserId, Guid NewsId, Guid? ParentCommentId, string Text, DateTime Date);
 
 public record NewsLikeView(Guid UserId, Guid NewsId);
+
+public record NewsCountersView(Guid Id, int Views, int Shares);
+
+public record NotificationView(Guid Id, Guid UserId, Guid CommentId, string Type, int Quantity, bool IsRead);
+
+public record LikeCountsView(int[] NewsCounts, int[] CommentCounts);

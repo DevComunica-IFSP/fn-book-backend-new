@@ -7,10 +7,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Authorization;
 
-/// <summary>
-/// Quais rotas o visitante anônimo pode usar e quais exigem login
-/// (regra documentada em API_ROUTES.md: leitura pública, escrita autenticada).
-/// </summary>
 [Trait("Area", "Autorizacao")]
 public class RouteAccessTests : IClassFixture<FnBookApiFactory>
 {
@@ -24,6 +20,7 @@ public class RouteAccessTests : IClassFixture<FnBookApiFactory>
     [InlineData(ApiRoutes.Categories)]
     [InlineData(ApiRoutes.Ufs)]
     [InlineData("/api/ConsultedSources")]
+    [InlineData(ApiRoutes.LikeCounts)]
     public async Task Leitura_publica_funciona_sem_login(string url)
     {
         var anonymous = _api.CreateFrontend();
@@ -44,6 +41,8 @@ public class RouteAccessTests : IClassFixture<FnBookApiFactory>
         { "PUT", ApiRoutes.NewsItem(Guid.NewGuid()) },
         { "DELETE", ApiRoutes.NewsItem(Guid.NewGuid()) },
         { "PUT", ApiRoutes.NewsVerification(Guid.NewGuid()) },
+        { "POST", ApiRoutes.NewsViews(Guid.NewGuid()) },
+        { "POST", ApiRoutes.NewsShares(Guid.NewGuid()) },
         { "POST", ApiRoutes.Comments },
         { "PUT", ApiRoutes.Comment(Guid.NewGuid()) },
         { "DELETE", ApiRoutes.Comment(Guid.NewGuid()) },
@@ -51,6 +50,7 @@ public class RouteAccessTests : IClassFixture<FnBookApiFactory>
         { "POST", ApiRoutes.NewsLikes },
         { "GET", ApiRoutes.Notifications },
         { "GET", ApiRoutes.NotificationsOf(Guid.NewGuid()) },
+        { "PATCH", ApiRoutes.ReadAllNotificationsOf(Guid.NewGuid()) },
         { "POST", "/api/CommentReports" },
         { "GET", "/api/NewsOrigins" }
     };
@@ -91,10 +91,6 @@ public class RouteAccessTests : IClassFixture<FnBookApiFactory>
             "com FallbackPolicy autenticada o frontend não distingue 'rota errada' de 'sessão expirada'.");
     }
 
-    /// <summary>
-    /// Sem FallbackPolicy, um controller novo sem atributo ficaria público sem ninguém perceber.
-    /// Este teste obriga cada controller a declarar a sua regra.
-    /// </summary>
     [Fact]
     public void Todo_controller_declara_Authorize_ou_AllowAnonymous()
     {

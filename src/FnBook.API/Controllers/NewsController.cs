@@ -43,6 +43,18 @@ public class NewsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = news.Id }, news);
     }
 
+    [HttpPost("{id:guid}/views")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RegisterView(Guid id) =>
+        await _newsService.RegisterViewAsync(id, User.ToActor()) is { } views ? Ok(views) : NotFound();
+
+    [HttpPost("{id:guid}/shares")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RegisterShare(Guid id) =>
+        await _newsService.RegisterShareAsync(id, User.ToActor()) is { } shares ? Ok(shares) : NotFound();
+
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(NewsResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

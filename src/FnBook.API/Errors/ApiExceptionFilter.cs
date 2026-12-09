@@ -5,10 +5,6 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace FnBook.API.Errors;
 
-/// <summary>
-/// Converte as exceções de regra de negócio em respostas HTTP, no mesmo formato
-/// <c>{ "error": "..." }</c> em toda a API, sem try/catch repetido nos controllers.
-/// </summary>
 public sealed class ApiExceptionFilter : IExceptionFilter
 {
     public void OnException(ExceptionContext context)

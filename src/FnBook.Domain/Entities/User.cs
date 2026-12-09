@@ -7,6 +7,7 @@ public class User
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string? ProfilePicture { get; set; }
+    public DateOnly? BirthDate { get; set; }
     public Guid? StateId { get; set; }
     public string UserType { get; set; } = string.Empty;
     public int ContributorScore { get; set; }

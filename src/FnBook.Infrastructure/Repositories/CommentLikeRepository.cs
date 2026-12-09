@@ -21,6 +21,12 @@ public class CommentLikeRepository : ICommentLikeRepository
             .ToListAsync();
     }
 
+    public async Task<Dictionary<Guid, int>> CountByCommentIdsAsync(IReadOnlyCollection<Guid> commentIds) =>
+        await _context.CommentLikes.AsNoTracking()
+            .Where(cl => commentIds.Contains(cl.CommentId))
+            .GroupBy(cl => cl.CommentId)
+            .ToDictionaryAsync(g => g.Key, g => g.Count());
+
     public async Task<bool> ExistsAsync(Guid userId, Guid commentId)
     {
         return await _context.CommentLikes.AnyAsync(cl => cl.UserId == userId && cl.CommentId == commentId);

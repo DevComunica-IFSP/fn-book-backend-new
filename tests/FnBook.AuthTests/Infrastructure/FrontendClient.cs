@@ -5,11 +5,6 @@ using System.Text.Json;
 
 namespace FnBook.AuthTests.Infrastructure;
 
-/// <summary>
-/// Simula o consumo da API pelo frontend (SPA em http://localhost:5173):
-/// envia o cabeçalho Origin, usa JSON camelCase, guarda o accessToken em memória
-/// e o envia como "Authorization: Bearer" enquanto a sessão estiver ativa.
-/// </summary>
 public sealed class FrontendClient
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -20,15 +15,12 @@ public sealed class FrontendClient
 
     public FrontendClient(HttpClient http) => Http = http;
 
-    // ---------- Sessão ----------
-
     public Task<HttpResponseMessage> RegisterAsync(RegisterRequest request) =>
         SendAsync(HttpMethod.Post, ApiRoutes.Users, request);
 
     public Task<HttpResponseMessage> LoginRawAsync(string email, string password) =>
         SendAsync(HttpMethod.Post, ApiRoutes.Login, new LoginRequest(email, password));
 
-    /// <summary>Faz login, exige 200 e guarda o token, como o frontend faria.</summary>
     public async Task<LoginResponse> LoginAsync(string email, string password)
     {
         var response = await LoginRawAsync(email, password);
@@ -38,7 +30,6 @@ public sealed class FrontendClient
         return body;
     }
 
-    /// <summary>Cadastra um usuário novo e já faz login com ele.</summary>
     public async Task<(RegisterRequest Request, LoginResponse Session)> RegisterAndLoginAsync(string? userType = null)
     {
         var request = TestData.NewUser(userType: userType ?? "usuario");
@@ -48,10 +39,7 @@ public sealed class FrontendClient
         return (request, session);
     }
 
-    /// <summary>Logout em JWT stateless: o frontend apenas descarta o token.</summary>
     public void Logout() => AccessToken = null;
-
-    // ---------- HTTP genérico ----------
 
     public Task<HttpResponseMessage> GetAsync(string url) => SendAsync(HttpMethod.Get, url);
     public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
