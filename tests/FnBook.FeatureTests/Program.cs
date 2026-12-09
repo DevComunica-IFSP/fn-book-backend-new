@@ -76,8 +76,7 @@ var user = await userService.CreateAsync(new CreateUserDto
 {
     Name = "Feature Test User",
     Email = "feature.user@example.com",
-    Password = "FeatureTestPassword!",
-    UserType = "member"
+    Password = "FeatureTestPassword!"
 });
 
 var authenticationService = serviceProvider.GetRequiredService<IAuthenticationService>();
@@ -85,10 +84,10 @@ var login = await authenticationService.LoginAsync(new LoginRequestDto
 {
     Email = user.Email,
     Password = "FeatureTestPassword!"
-});
+}, "127.0.0.1");
 
-Check(login is not null, "A valid user must receive an access token.");
-var loginResponse = login ?? throw new InvalidOperationException("The login response was not created.");
+Check(login is LoginResult.Succeeded, "A valid user must receive an access token.");
+var loginResponse = ((LoginResult.Succeeded)login).Response;
 Check(loginResponse.TokenType == "Bearer", "The token type must be Bearer.");
 Check(loginResponse.User.Id == user.Id, "The login response must identify the authenticated user.");
 Check(loginResponse.ExpiresAtUtc > loginResponse.IssuedAtUtc, "The token expiration must follow its issue time.");
@@ -97,27 +96,26 @@ var invalidPassword = await authenticationService.LoginAsync(new LoginRequestDto
 {
     Email = user.Email,
     Password = "IncorrectPassword!"
-});
+}, "127.0.0.1");
 
-Check(invalidPassword is null, "An incorrect password must not receive a token.");
+Check(invalidPassword is LoginResult.InvalidCredentials, "An incorrect password must not receive a token.");
 
 var unknownUser = await authenticationService.LoginAsync(new LoginRequestDto
 {
     Email = "missing@example.com",
     Password = "FeatureTestPassword!"
-});
+}, "127.0.0.1");
 
-Check(unknownUser is null, "An unknown email must not receive a token.");
+Check(unknownUser is LoginResult.InvalidCredentials, "An unknown email must not receive a token.");
 
-var emptyCredentials = await authenticationService.LoginAsync(new LoginRequestDto());
-Check(emptyCredentials is null, "Empty credentials must not receive a token.");
+var emptyCredentials = await authenticationService.LoginAsync(new LoginRequestDto(), "127.0.0.1");
+Check(emptyCredentials is LoginResult.InvalidCredentials, "Empty credentials must not receive a token.");
 
 var inactiveUser = await userService.CreateAsync(new CreateUserDto
 {
     Name = "Inactive User",
     Email = "inactive@example.com",
-    Password = "FeatureTestPassword!",
-    UserType = "member"
+    Password = "FeatureTestPassword!"
 });
 
 var inactiveEntity = await db.Users.SingleAsync(entity => entity.Id == inactiveUser.Id);
@@ -128,9 +126,9 @@ var inactiveLogin = await authenticationService.LoginAsync(new LoginRequestDto
 {
     Email = inactiveUser.Email,
     Password = "FeatureTestPassword!"
-});
+}, "127.0.0.1");
 
-Check(inactiveLogin is null, "An inactive user must not receive a token.");
+Check(inactiveLogin is LoginResult.InvalidCredentials, "An inactive user must not receive a token.");
 
 var tokenValidationParameters = new TokenValidationParameters
 {

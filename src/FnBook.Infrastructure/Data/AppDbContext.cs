@@ -25,6 +25,12 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // O SQL Server não aceita dois caminhos de cascata da mesma tabela para Noticia.
+        // No SQL Server, o repositório remove as relações de Noticia_Similar explicitamente.
+        var similarNewsDeleteBehavior = Database.IsSqlServer()
+            ? DeleteBehavior.NoAction
+            : DeleteBehavior.Cascade;
+
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("Usuario");
@@ -190,8 +196,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.SimilarNewsId).HasColumnName("noticia_similar_id");
             entity.Property(e => e.Similarity).HasColumnName("similaridade").HasColumnType("decimal(5,4)");
             entity.Property(e => e.Date).HasColumnName("data");
-            entity.HasOne<News>().WithMany().HasForeignKey(e => e.NewsId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<News>().WithMany().HasForeignKey(e => e.SimilarNewsId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<News>().WithMany().HasForeignKey(e => e.NewsId).OnDelete(similarNewsDeleteBehavior);
+            entity.HasOne<News>().WithMany().HasForeignKey(e => e.SimilarNewsId).OnDelete(similarNewsDeleteBehavior);
         });
     }
 }

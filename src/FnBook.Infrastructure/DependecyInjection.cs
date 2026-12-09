@@ -11,12 +11,31 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FnBook.Infrastructure;
 
+public static class DatabaseProviders
+{
+    public const string Sqlite = "Sqlite";
+    public const string SqlServer = "SqlServer";
+
+    public const string SqlServerMigrationsAssembly = "FnBook.Infrastructure.SqlServerMigrations";
+}
+
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        var provider = configuration["Database:Provider"] ?? DatabaseProviders.Sqlite;
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "A connection string 'ConnectionStrings:DefaultConnection' não foi configurada. " +
+                "Em desenvolvimento, use 'dotnet user-secrets'; em produção, defina a variável de ambiente " +
+                "'ConnectionStrings__DefaultConnection'.");
+        }
+
         services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlite(configuration.GetConnectionString("DefaultConnection")));
+            ConfigureDatabase(options, provider, connectionString));
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserService, UserService>();
@@ -52,5 +71,36 @@ public static class DependencyInjection
         services.AddSingleton<ILoginThrottle, MemoryLoginThrottle>();
 
         return services;
+    }
+
+    private static void ConfigureDatabase(
+        DbContextOptionsBuilder options,
+        string provider,
+        string connectionString)
+    {
+        if (provider.Equals(DatabaseProviders.SqlServer, StringComparison.OrdinalIgnoreCase))
+        {
+            options.UseSqlServer(connectionString, sql =>
+            {
+                sql.MigrationsAssembly(DatabaseProviders.SqlServerMigrationsAssembly);
+                sql.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(10),
+                    errorNumbersToAdd: null);
+                sql.CommandTimeout(60);
+            });
+
+            return;
+        }
+
+        if (provider.Equals(DatabaseProviders.Sqlite, StringComparison.OrdinalIgnoreCase))
+        {
+            options.UseSqlite(connectionString);
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Provider de banco de dados '{provider}' não suportado. " +
+            $"Use '{DatabaseProviders.Sqlite}' ou '{DatabaseProviders.SqlServer}'.");
     }
 }

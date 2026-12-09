@@ -1,6 +1,9 @@
 # FnBook — Backend
 
-API .NET 10 em Clean Architecture (Domain / Application / Infrastructure / API), persistência SQLite.
+API .NET 10 em Clean Architecture (Domain / Application / Infrastructure / API).
+O desenvolvimento local usa **SQLite** e a produção usa **Azure SQL Database**, alternados
+pela configuração `Database:Provider`. As credenciais não ficam no repositório: use
+**user-secrets** no desenvolvimento e **variáveis de ambiente** na implantação.
 
 ## Referência para o frontend
 
@@ -11,33 +14,121 @@ códigos HTTP e observações para integração.
 
 ```
 src/
-  FnBook.Domain/          entidades e interfaces de repositório
-  FnBook.Application/     DTOs, serviços, mapeamentos
-  FnBook.Infrastructure/  EF Core, DbContext, repositórios
-  FnBook.API/             controllers e composition root
+  FnBook.Domain/                          entidades e interfaces de repositório
+  FnBook.Application/                     DTOs, serviços, mapeamentos
+  FnBook.Infrastructure/                  EF Core, DbContext, repositórios e migrations SQLite
+  FnBook.Infrastructure.SqlServerMigrations/  migrations específicas do Azure SQL Database
+  FnBook.API/                             controllers e composition root
+tools/
+  FnBook.DataMigration/                   importa os dados do SQLite legado para o destino
+tests/
+  FnBook.IntegrationTests/                testes de integração em SQLite em memória
 ```
 
 ## Requisitos
 
 - .NET SDK 10.0
 - Docker Desktop (opcional, para rodar em container)
+- Azure SQL Database (para produção)
+
+## Configuração do banco
+
+O provider é escolhido por `Database:Provider`:
+
+| Valor | Uso |
+| --- | --- |
+| `Sqlite` | desenvolvimento local |
+| `SqlServer` | Azure SQL Database / SQL Server |
+
+O `appsettings.json` não contém connection string. O arquivo
+`appsettings.Development.json` aponta para o SQLite local (`Data Source=fnbook.db`) e
+`appsettings.Production.json` (versionado, sem credenciais) seleciona o provider
+`SqlServer`. A connection string de produção deve vir de variável de ambiente ou
+user-secrets — nunca de um arquivo versionado.
+
+### Segredos no desenvolvimento (user-secrets)
+
+Os user-secrets ficam fora do repositório, no perfil do usuário. Para rodar localmente
+contra o Azure:
+
+```bash
+dotnet user-secrets set "Database:Provider" "SqlServer" --project src/FnBook.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" \
+  "Server=tcp:SEU-SERVIDOR.database.windows.net,1433;Database=SEU-BANCO;User ID=SEU-USUARIO;Password=SUA-SENHA;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;" \
+  --project src/FnBook.API
+```
+
+Para voltar ao SQLite local, remova os dois segredos:
+
+```bash
+dotnet user-secrets remove "Database:Provider" --project src/FnBook.API
+dotnet user-secrets remove "ConnectionStrings:DefaultConnection" --project src/FnBook.API
+```
+
+Também é possível sobrescrever tudo em uma execução, sem gravar nada:
+
+```bash
+Database__Provider=SqlServer \
+ConnectionStrings__DefaultConnection="Server=tcp:..." \
+dotnet run --project src/FnBook.API
+```
+
+### Segredos na produção
+
+Configure no Azure App Service, Container Apps ou no orquestrador:
+
+```text
+ASPNETCORE_ENVIRONMENT=Production
+Database__Provider=SqlServer
+ConnectionStrings__DefaultConnection=Server=tcp:...
+```
+
+Marque `ConnectionStrings__DefaultConnection` como secret/app setting protegido. Nunca
+coloque a connection string em `appsettings*.json`, no `Dockerfile` ou no
+`docker-compose.yml`.
+
+### Azure SQL Database
+
+1. Crie um servidor e um banco no Azure SQL Database.
+2. Libere no firewall apenas os IPs necessários (ou use a integração de rede da sua
+   plataforma de hospedagem).
+3. Use `Encrypt=True;TrustServerCertificate=False` na connection string.
+4. A API aplica as migrations automaticamente ao iniciar. A identidade usada pela
+   aplicação precisa de permissão para criar/alterar objetos (por exemplo, `db_ddladmin`)
+   ou as migrations devem ser aplicadas manualmente antes do deploy.
+5. Para produção, prefira autenticação com Microsoft Entra ID (passwordless) em vez de
+   usuário/senha. O provider já aceita uma connection string com
+   `Authentication=Active Directory Default`.
 
 ## Rodar local (host)
 
-configure uma chave para assinatura de JWT. Atualmente a aplicação não suporta de forma explícita um banco de secrets.
-Use uma chave única a fim de não tornar tokens anteriores inválidos.
+Configure uma chave de assinatura JWT (mínimo de 32 bytes UTF-8). A aplicação não embarca segredo: use variável de ambiente ou user-secrets.
 
-Execute:
 ```bash
 export Jwt__SigningKey="$(openssl rand -base64 48)"
 ```
+
+O CORS para desenvolvimento já está configurado em `src/FnBook.API/appsettings.Development.json` (`http://localhost:5173`). Se precisar de outra origem, defina `Cors__Origins__0` (ou ajuste a configuração).
+
 Então:
+
 ```bash
 dotnet restore FnBook.sln
 dotnet build FnBook.sln
 dotnet tool restore
 dotnet run --project src/FnBook.API
 ```
+
+## Rodar com Docker Compose
+
+Copie `.env.example` para `.env` e defina pelo menos `Jwt__SigningKey` (obrigatória no `docker-compose.yml`):
+
+```bash
+cp .env.example .env
+# edite .env e defina Jwt__SigningKey
+docker compose up --build
+```
+
 ## Autenticação e perfis
 
 Login por e-mail e senha emite um access token JWT (HS256). Regras completas de acesso por rota em
@@ -91,6 +182,29 @@ promoção continua `usuario` até expirar. Confira em `GET /api/Auth/me`: `"use
 `PUT /api/Users/{id}/role` com `{"userType":"admin"}` (ou `"usuario"` para rebaixar). Tirar
 um e-mail de `Admin:Emails` não rebaixa a conta; use essa rota.
 
+O SQLite local fica em `src/FnBook.API/fnbook.db`. A API aplica as migrations SQLite ao
+iniciar. O arquivo do banco é ignorado pelo Git.
+
+### Alternar entre local e produção
+
+```bash
+# Desenvolvimento (padrão): appsettings.Development.json + SQLite local
+dotnet run --project src/FnBook.API/FnBook.API.csproj
+
+# Produção: appsettings.Production.json + Azure SQL Database
+ConnectionStrings__DefaultConnection="Server=tcp:..." \
+dotnet run --project src/FnBook.API/FnBook.API.csproj -prod
+```
+
+O parâmetro `-prod` (ou `--prod`) define `ASPNETCORE_ENVIRONMENT=Production` antes de
+criar o host, sobrescrevendo o `Development` fixado no `launchSettings.json`. A API então
+usa o provider `SqlServer` e aplica as migrations do Azure ao iniciar.
+
+A connection string continua vindo de variável de ambiente, porque em `Production` os
+user-secrets não são carregados. Se preferir não digitá-la a cada execução, exporte-a na
+sessão ou use um arquivo `.env` local (ignorado pelo Git) e carregue com
+`set -a; source .env; set +a`.
+
 ## Rodar via Docker
 
 Execute:
@@ -99,27 +213,107 @@ export Jwt__SigningKey="CHAVE"
 ```
 Então:
 ```bash
+cp .env.example .env
+# edite o .env conforme o ambiente
 docker compose up --build -d
 ```
 
-API em `http://localhost:5000` (container escuta em 8080). Swagger em `http://localhost:5000/swagger`.
+API em `http://localhost:5000` (container escuta em 8080). Swagger em
+`http://localhost:5000/swagger`.
 
-O banco SQLite fica em `./data/fnbook.db`, montado como volume em `/app/data`.
-A API aplica as migrações do EF Core ao iniciar. Para criar novas migrações, execute:
+Por padrão o `docker-compose.yml` usa SQLite em `./data/fnbook.db`, montado como volume
+em `/app/data`. Para usar o Azure, preencha `DATABASE_PROVIDER=SqlServer` e
+`DB_CONNECTION_STRING` no `.env`. O `.env` é ignorado pelo Git.
+
+## Migrations
+
+Como o EF Core gera migrations específicas por provider, existem dois conjuntos:
+
+- **SQLite (desenvolvimento):** `src/FnBook.Infrastructure/Data/Migrations`
+- **SQL Server (Azure):** `src/FnBook.Infrastructure.SqlServerMigrations/Migrations`
+
+Sempre que o modelo mudar, gere uma migration para cada provider:
 
 ```bash
-dotnet tool restore
-dotnet ef migrations add NomeDaMudanca --project src/FnBook.Infrastructure --startup-project src/FnBook.API --output-dir Data/Migrations
+# SQLite
+dotnet ef migrations add NomeDaMudanca \
+  --project src/FnBook.Infrastructure \
+  --startup-project src/FnBook.API \
+  --output-dir Data/Migrations
+
+# SQL Server
+dotnet ef migrations add NomeDaMudanca \
+  --project src/FnBook.Infrastructure.SqlServerMigrations \
+  --startup-project src/FnBook.Infrastructure.SqlServerMigrations \
+  --output-dir Migrations
 ```
 
-Se você já tinha um banco de testes criado com `EnsureCreated`, faça uma cópia se quiser guardar
-os dados e remova os arquivos `fnbook.db`, `fnbook.db-wal` e `fnbook.db-shm` com a API parada.
-Na próxima inicialização, as migrações criarão o banco novamente.
-
-## Parar
+Aplicar manualmente no SQLite:
 
 ```bash
-docker compose down
+dotnet ef database update \
+  --project src/FnBook.Infrastructure \
+  --startup-project src/FnBook.API
+```
+
+Aplicar manualmente no Azure:
+
+```bash
+ConnectionStrings__DefaultConnection="Server=tcp:..." \
+dotnet ef database update \
+  --project src/FnBook.Infrastructure.SqlServerMigrations \
+  --startup-project src/FnBook.Infrastructure.SqlServerMigrations
+```
+
+O projeto de migrations do SQL Server contém um `DesignTimeDbContextFactory` que lê
+`ConnectionStrings__DefaultConnection` do ambiente. Sem essa variável ele usa apenas um
+placeholder local para gerar migrations; nenhuma credencial é gravada nos arquivos.
+
+## Migrar os dados do SQLite para o Azure
+
+A ferramenta `tools/FnBook.DataMigration` lê o SQLite legado e grava no destino. Ela:
+
+- converte os IDs inteiros antigos em **GUIDs determinísticos**;
+- remapeia todas as chaves estrangeiras;
+- valida referências e compara a contagem de registros ao final;
+- ignora as colunas antigas de moderação (`status`, `moderado_por`, `data_moderacao`);
+- define `ativo = true` para usuários, pois a tabela legada não possui essa coluna;
+- importa comentários com `status = 'oculto'` como comentários normais, pois o modelo
+  atual não possui moderação.
+
+Passos:
+
+1. Guarde o arquivo SQLite legado fora do repositório (por exemplo,
+   `~/fnbook-backups/fnbookasdasd.db`). Ele contém dados pessoais e nunca deve ser
+   commitado.
+2. Garanta que o schema do destino está atualizado (a API aplica as migrations ao
+   iniciar, ou use o comando de `database update` acima).
+3. Valide a leitura sem alterar o destino:
+
+```bash
+dotnet run --project tools/FnBook.DataMigration -- \
+  --source ~/fnbook-backups/fnbookasdasd.db \
+  --dry-run
+```
+
+4. Importe para o Azure (o provider padrão da ferramenta é `SqlServer`):
+
+```bash
+export ConnectionStrings__DefaultConnection="Server=tcp:..."
+dotnet run --project tools/FnBook.DataMigration -- \
+  --source ~/fnbook-backups/fnbookasdasd.db
+```
+
+Se o destino já tiver dados, a ferramenta aborta. Para limpar as tabelas do destino e
+importar novamente, use `--overwrite` (operação destrutiva, executada em transação).
+
+Para testar a importação localmente, usando um SQLite novo como destino:
+
+```bash
+dotnet run --project tools/FnBook.DataMigration -- \
+  --source ~/fnbook-backups/fnbookasdasd.db \
+  --target-provider Sqlite \
+  --target-connection "Data Source=/tmp/fnbook-migrated.db"
 ```
 
 ## Funcionalidades implementadas
@@ -161,7 +355,7 @@ Valores antigos em Base64 não são convertidos nem aceitos pelo verificador.
 
 ### Banco de dados
 
-O histórico de migrations inclui:
+As migrations SQLite preservam o histórico do desenvolvimento local:
 
 - `RepairLegacySchema`: corrige a diferença entre os snapshots antigos e as migrations
   executáveis. Transfere `Users` para `Usuario`, preservando IDs, senhas e os demais
@@ -171,20 +365,12 @@ O histórico de migrations inclui:
   `Noticia_Similar`, com índices, chaves estrangeiras e a restrição contra uma notícia
   ser similar a ela mesma. Remove os campos de moderação de `Comentario`.
 
-A API aplica as migrations automaticamente ao iniciar com `MigrateAsync`.
-Para aplicar manualmente ao banco configurado:
+O SQL Server possui uma migration inicial própria, criada a partir do modelo atual
+(`InitialCreate`), porque migrations do EF Core não são portáveis entre providers.
+O rollback SQLite continua coberto pelos testes; o rollback SQL Server deve ser validado
+no ambiente do Azure antes de uso em produção.
 
-```bash
-dotnet ef database update --project src/FnBook.Infrastructure --startup-project src/FnBook.API
-```
-
-As migrations anteriores foram preservadas. A atualização e o rollback são testados
-em SQLite em memória, inclusive com usuários, origens e comentários existentes.
-O rollback restaura o esquema anterior; dados de colunas ou tabelas removidas no
-rollback não são recuperados ao reaplicar as migrations. O banco local do repositório
-não é modificado pelos testes.
-
-### Validação
+## Validação
 
 ```bash
 dotnet build FnBook.sln
@@ -197,9 +383,27 @@ autorização, CORS e jornadas do frontend. Ver [tests/FnBook.AuthTests/README.m
 
 Os testes de integração são um executável sem dependências adicionais de framework
 de testes.
-Aplicam o histórico completo de migrations em SQLite em memória e verificam CRUD,
+Aplicam o histórico completo de migrations SQLite em memória e verificam CRUD,
 filtros, referências, publicação e exclusão de comentários, respostas dos controllers e hash de senha.
 Falhas encerram o processo com erro, sem alterar o banco da aplicação.
+Os testes não acessam o Azure e não substituem uma validação das migrations SQL Server
+no banco real.
+
+## Segurança
+
+- `.env`, arquivos `*.db`, `*.mdf`, `*.ldf` e backups estão no `.gitignore`.
+- `appsettings.Production.json` é versionado apenas com o provider `SqlServer`; a
+  connection string vem de variável de ambiente ou user-secrets.
+- O antigo `src/FnBook.API/fnbook.db` foi removido do rastreamento do Git. O conteúdo
+  histórico verificado tinha 1 notícia e 0 usuários, mas confira o histórico antes de
+  publicar o repositório.
+- O arquivo legado `fnbookasdasd.db` contém e-mails e hashes de senha e fica fora do
+  repositório (`~/fnbook-backups/` por padrão). Nunca o versione.
+- O `.dockerignore` exclui bancos locais, `.env` e `appsettings.Production.json` para
+  não embutir segredos na imagem.
+- Restrinja o firewall do Azure SQL e use o menor privilégio possível.
+- Mantenha `Encrypt=True` e `TrustServerCertificate=False` em produção.
+- Prefira Microsoft Entra ID (Managed Identity) no lugar de usuário/senha.
 
 ## Pendências
 

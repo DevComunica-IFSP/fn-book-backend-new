@@ -8,8 +8,9 @@ services:
     volumes:
       - ./data:/app/data
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Data Source=/app/data/fnbook.db
-      - Jwt__SigningKey=${Jwt__SigningKey:?É necessário definir a Jwt__SigningKey}
-      - Cors__Origins__0=${Cors__Origins__0:-http://localhost:5173}
-      - Admin__Emails__0=${Admin__Emails__0:-}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      Database__Provider: ${DATABASE_PROVIDER:-Sqlite}
+      ConnectionStrings__DefaultConnection: ${DB_CONNECTION_STRING:-Data Source=/app/data/fnbook.db}
+      Jwt__SigningKey: ${Jwt__SigningKey:?É necessário definir a Jwt__SigningKey}
+      Cors__Origins__0: ${Cors__Origins__0:-http://localhost:5173}
+      Admin__Emails__0: ${Admin__Emails__0:-}
