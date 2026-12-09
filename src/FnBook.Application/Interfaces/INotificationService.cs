@@ -12,4 +12,6 @@ public interface INotificationService
     Task<NotificationResponseDto?> UpdateAsync(Guid id, UpdateNotificationDto dto);
     Task<bool> DeleteAsync(Guid id);
     Task<NotificationResponseDto?> MarkAsReadAsync(Guid id, Actor actor);
+    Task<int> MarkAllAsReadAsync(Guid userId, Actor actor);
+    Task NotifyAsync(Guid userId, Guid commentId, string type);
 }

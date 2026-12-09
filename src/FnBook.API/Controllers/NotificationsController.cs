@@ -31,6 +31,12 @@ public class NotificationsController(INotificationService service) : ControllerB
     public async Task<IActionResult> GetByUserId(Guid userId) =>
         Ok(await service.GetByUserIdAsync(userId, User.ToActor()));
 
+    [HttpPatch("by-user/{userId:guid}/read")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> MarkAllAsRead(Guid userId) =>
+        Ok(new { updated = await service.MarkAllAsReadAsync(userId, User.ToActor()) });
+
     [Authorize(Roles = Roles.Admin)]
     [HttpPost]
     [ProducesResponseType(typeof(NotificationResponseDto), StatusCodes.Status201Created)]

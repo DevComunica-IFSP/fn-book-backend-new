@@ -3,6 +3,7 @@ using FnBook.Application.Interfaces;
 using FnBook.Application.Mappings;
 using FnBook.Application.Security;
 using FnBook.Application.Validation;
+using FnBook.Domain.Entities;
 using FnBook.Domain.Interfaces;
 
 namespace FnBook.Application.Services;
@@ -51,6 +52,33 @@ public class NotificationService(INotificationRepository repository, IUserReposi
         entity.IsRead = true;
         entity.UpdatedAt = DateTime.UtcNow;
         return (await repository.UpdateAsync(entity)).ToResponseDto();
+    }
+
+    public async Task<int> MarkAllAsReadAsync(Guid userId, Actor actor)
+    {
+        actor.EnsureCanManage(userId);
+        return await repository.MarkAllAsReadAsync(userId, DateTime.UtcNow);
+    }
+
+    public async Task NotifyAsync(Guid userId, Guid commentId, string type)
+    {
+        if (await repository.FindUnreadAsync(userId, commentId, type) is { } unread)
+        {
+            unread.Quantity++;
+            unread.UpdatedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(unread);
+            return;
+        }
+
+        await repository.CreateAsync(new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            CommentId = commentId,
+            Type = type,
+            Quantity = 1,
+            UpdatedAt = DateTime.UtcNow
+        });
     }
 
     private async Task ValidateAsync(CreateNotificationDto dto)
