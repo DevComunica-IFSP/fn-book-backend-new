@@ -18,6 +18,7 @@ public class NewsLikesController : ControllerBase
         _newsLikeService = newsLikeService;
     }
 
+    [HttpGet("by-news/{newsId:guid}")]
     [HttpGet("noticia/{newsId:guid}")]
     [ProducesResponseType(typeof(IEnumerable<NewsLikeResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByNews(Guid newsId) => Ok(await _newsLikeService.GetByNewsIdAsync(newsId));

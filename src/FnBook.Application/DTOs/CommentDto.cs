@@ -24,4 +24,7 @@ public record CommentResponseDto
     public Guid? ParentCommentId { get; init; }
     public string Text { get; init; } = string.Empty;
     public DateTime Date { get; init; }
+    public CommentAuthorDto? Author { get; init; }
 }
+
+public record CommentAuthorDto(Guid Id, string Name, string? ProfilePicture);
