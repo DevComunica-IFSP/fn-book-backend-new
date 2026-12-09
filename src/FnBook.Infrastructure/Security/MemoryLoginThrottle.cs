@@ -4,11 +4,6 @@ using Microsoft.Extensions.Options;
 
 namespace FnBook.Infrastructure.Security;
 
-/// <summary>
-/// Conta senhas erradas por chave (e-mail + IP) em memória. Ao atingir o limite, bloqueia
-/// a chave até o fim da janela. É suficiente para uma única instância da API; com várias
-/// instâncias, troque por um armazenamento distribuído.
-/// </summary>
 public sealed class MemoryLoginThrottle : ILoginThrottle
 {
     private sealed class Counter

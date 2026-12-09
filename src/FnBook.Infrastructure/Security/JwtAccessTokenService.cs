@@ -26,8 +26,6 @@ public class JwtAccessTokenService : IAccessTokenService
         var issuedAt = DateTime.UtcNow;
         var expiresAt = issuedAt.AddMinutes(_options.ExpirationMinutes);
 
-        // Somente claims curtas do padrão JWT. A identidade é lida sempre de "sub"
-        // (ver FnBookClaims e ClaimsPrincipalExtensions).
         var claims = new List<Claim>
         {
             new(FnBookClaims.UserId, user.Id.ToString()),

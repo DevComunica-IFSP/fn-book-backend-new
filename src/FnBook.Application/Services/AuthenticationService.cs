@@ -13,8 +13,6 @@ public class AuthenticationService : IAuthenticationService
     private readonly IAccessTokenService _accessTokenService;
     private readonly ILoginThrottle _loginThrottle;
 
-    // Hash usado quando o e-mail não existe, para que o tempo de resposta
-    // não revele quais e-mails estão cadastrados.
     private static string? _dummyHash;
 
     public AuthenticationService(

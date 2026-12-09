@@ -6,6 +6,5 @@ public sealed class LoginThrottleOptions
 
     public int MaxFailedAttempts { get; set; } = 10;
 
-    /// <summary>Janela de contagem e duração do bloqueio.</summary>
     public int LockoutMinutes { get; set; } = 15;
 }

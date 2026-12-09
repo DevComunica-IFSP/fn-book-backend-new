@@ -5,11 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FnBook.Infrastructure.Security;
 
-/// <summary>
-/// Promove a admin as contas cujos e-mails estão em "Admin:Emails".
-/// Roda na inicialização da API: a conta precisa existir antes (cadastre-a e reinicie a API).
-/// Remover um e-mail da lista não rebaixa a conta; use PUT /api/Users/{id}/role.
-/// </summary>
 public static class AdminBootstrapper
 {
     public const string SectionName = "Admin:Emails";

@@ -2,11 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace FnBook.Application.Validation;
 
-/// <summary>
-/// Política para senhas novas: obrigatória, sem ser só espaços, de 8 a 128 caracteres.
-/// O login não aplica esta política, apenas exige a senha, para não revelar a regra
-/// e para que contas antigas continuem entrando.
-/// </summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class NewPasswordAttribute : ValidationAttribute
 {
