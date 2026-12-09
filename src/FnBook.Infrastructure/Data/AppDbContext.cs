@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<NewsLike> NewsLikes => Set<NewsLike>();
+    public DbSet<NewsInteraction> NewsInteractions => Set<NewsInteraction>();
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<CommentReport> CommentReports => Set<CommentReport>();
@@ -37,6 +38,7 @@ public class AppDbContext : DbContext
             entity.Property(u => u.Email).HasColumnName("email").HasMaxLength(255).IsRequired();
             entity.Property(u => u.PasswordHash).HasColumnName("senha").HasMaxLength(500).IsRequired();
             entity.Property(u => u.ProfilePicture).HasColumnName("foto_perfil").HasMaxLength(500);
+            entity.Property(u => u.BirthDate).HasColumnName("data_nascimento");
             entity.Property(u => u.StateId).HasColumnName("uf_id");
             entity.Property(u => u.UserType).HasColumnName("tipo_usuario").HasMaxLength(50).IsRequired();
             entity.Property(u => u.ContributorScore).HasColumnName("score_contribuidor").HasDefaultValue(0);
@@ -86,6 +88,7 @@ public class AppDbContext : DbContext
             entity.Property(n => n.ContentHash).HasColumnName("hash_conteudo").HasMaxLength(500);
             entity.Property(n => n.CreatedBy).HasColumnName("cadastrado_por");
             entity.Property(n => n.Views).HasColumnName("visualizacoes").HasDefaultValue(0);
+            entity.Property(n => n.Shares).HasColumnName("compartilhamentos").HasDefaultValue(0);
             entity.Property(n => n.AiTruth).HasColumnName("verdadeiro_ia");
             entity.Property(n => n.Justification).HasColumnName("justificativa");
             entity.Property(n => n.AiModel).HasColumnName("modelo_ia").HasMaxLength(100);
@@ -126,6 +129,18 @@ public class AppDbContext : DbContext
 
             entity.Property(nl => nl.UserId).HasColumnName("usuario_id");
             entity.Property(nl => nl.NewsId).HasColumnName("noticia_id");
+        });
+
+        modelBuilder.Entity<NewsInteraction>(entity =>
+        {
+            entity.ToTable("Interacao_Noticia");
+
+            entity.HasKey(i => new { i.UserId, i.NewsId, i.Type });
+
+            entity.Property(i => i.UserId).HasColumnName("usuario_id");
+            entity.Property(i => i.NewsId).HasColumnName("noticia_id");
+            entity.Property(i => i.Type).HasColumnName("tipo").HasMaxLength(20);
+            entity.Property(i => i.Date).HasColumnName("data");
         });
 
         modelBuilder.Entity<Comment>(entity =>

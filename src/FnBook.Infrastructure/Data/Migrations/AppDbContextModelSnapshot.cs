@@ -205,6 +205,12 @@ namespace FnBook.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("justificativa");
 
+                    b.Property<int>("Shares")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0)
+                        .HasColumnName("compartilhamentos");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -233,6 +239,30 @@ namespace FnBook.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Noticia", (string)null);
+                });
+
+            modelBuilder.Entity("FnBook.Domain.Entities.NewsInteraction", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<Guid>("NewsId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("noticia_id");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("data");
+
+                    b.HasKey("UserId", "NewsId", "Type");
+
+                    b.ToTable("Interacao_Noticia", (string)null);
                 });
 
             modelBuilder.Entity("FnBook.Domain.Entities.NewsLike", b =>
@@ -387,6 +417,10 @@ namespace FnBook.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("usuario_id");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("data_nascimento");
 
                     b.Property<int>("ContributorScore")
                         .ValueGeneratedOnAdd()
