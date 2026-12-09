@@ -81,6 +81,7 @@ on startup; database instructions are in the [README](README.md#database-initial
 - [Notícias similares](#similares)
 - [Curtidas de notícias](#curtidas-noticias)
 - [Curtidas de comentários](#curtidas-comentarios)
+- [Contagem de curtidas](#contagem-curtidas)
 - [Erros e códigos HTTP](#erros-e-codigos-http)
 - [Exemplo de consumo com fetch](#exemplo-de-consumo-com-fetch)
 
@@ -176,7 +177,8 @@ objeto completo do seu `id`; para os demais, `GET` devolve o **perfil público, 
 [Acesso e permissões](#acesso-e-permissões). E-mail já cadastrado (em qualquer caixa) retorna `400`,
 inclusive no `PUT`. O perfil é sempre `usuario`: um `userType` enviado no cadastro ou no `PUT` é ignorado.
 A senha é enviada somente no cadastro; senha e hash nunca são retornados. `stateId` e `profilePicture`
-aceitam `null`. `profilePicture` é o **link** (URL) da imagem, com até 500 caracteres; a imagem
+aceitam `null`. `birthDate` é opcional, no formato `"AAAA-MM-DD"`, entre `1900-01-01` e hoje; fora disso → `400`.
+Só aparece no objeto completo, nunca no perfil público. `profilePicture` é o **link** (URL) da imagem, com até 500 caracteres; a imagem
 em si (base64) não é aceita e retorna `400`, no `POST` e no `PUT`. `createdAt` e `updatedAt` são definidos pelo servidor. `DELETE` exclui o registro;
 não é uma operação de desativação.
 
@@ -188,6 +190,7 @@ não é uma operação de desativação.
   "email": "maria@example.com",
   "password": "senha-de-exemplo",
   "profilePicture": null,
+  "birthDate": "2001-05-20",
   "stateId": "00000004-0000-0000-0000-000000000001"
 }
 ```
@@ -199,6 +202,7 @@ não é uma operação de desativação.
   "name": "Maria Silva",
   "email": "maria@example.com",
   "profilePicture": null,
+  "birthDate": "2001-05-20",
   "stateId": "00000004-0000-0000-0000-000000000001"
 }
 ```
@@ -223,6 +227,7 @@ Cadastro, atualização, consultas do próprio usuário e todas as consultas de 
   "name": "Maria Silva",
   "email": "maria@example.com",
   "profilePicture": null,
+  "birthDate": "2001-05-20",
   "stateId": "00000004-0000-0000-0000-000000000001",
   "userType": "usuario",
   "contributorScore": 0,
@@ -327,8 +332,17 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 | `PUT` | `/api/News/{id}` | Atualizar | Dono ou admin | `200`, `400`, `404` |
 | `PUT` | `/api/News/{id}/verification` | Verificar (veredito final) | Admin | `200`, `400`, `404` |
 | `DELETE` | `/api/News/{id}` | Excluir | Dono ou admin | `204`, `404` |
+| `POST` | `/api/News/{id}/views` | Registrar uma visualização | Logado | `200`, `404` |
+| `POST` | `/api/News/{id}/shares` | Registrar um compartilhamento | Logado | `200`, `404` |
 
-`createdBy` é o usuário do token, definido no `POST` e nunca alterado; `views` começa em zero e não é recebido no corpo. Notícias antigas sem autor só podem ser editadas ou apagadas por admin. O `GET` não incrementa visualizações automaticamente. `aiTruth` e `finalTruth` são booleanos anuláveis: `null` representa ausência de classificação. `aiConfidence` é um número decimal anulável; `aiClassificationDate` e `verificationDate` são datas anuláveis. `image`, `categoryId`, `contentHash`, `justification`, `aiModel`, `verifiedBy` e `embedding` também aceitam `null`. `embedding` é uma string, não um array numérico. Não há endpoint específico para classificar com IA: os campos `ai*` são recebidos pelo CRUD atual.
+**Título e texto:** `title` é obrigatório, com até 255 caracteres; `text` é obrigatório. Fora disso → `400`.
+
+**Contadores:** `views` e `shares` começam em zero e não são recebidos no corpo. `POST` em `/views` ou `/shares`
+exige token e conta **uma única vez por usuário em cada notícia**, para sempre: quem já viu (ou compartilhou) e envia de
+novo não soma. A resposta é sempre o total atual como número (por exemplo `7`). Não há corpo na requisição. Visitante
+sem login recebe `401`: o frontend só deve chamar essas rotas quando houver sessão.
+
+`createdBy` é o usuário do token, definido no `POST` e nunca alterado; `views` começa em zero e não é recebido no corpo. Notícias antigas sem autor só podem ser editadas ou apagadas por admin. O `GET` não incrementa visualizações: o frontend logado chama `POST /views` ao abrir a notícia. `aiTruth` e `finalTruth` são booleanos anuláveis: `null` representa ausência de classificação. `aiConfidence` é um número decimal anulável; `aiClassificationDate` e `verificationDate` são datas anuláveis. `image`, `categoryId`, `contentHash`, `justification`, `aiModel`, `verifiedBy` e `embedding` também aceitam `null`. `embedding` é uma string, não um array numérico. Não há endpoint específico para classificar com IA: os campos `ai*` são recebidos pelo CRUD atual.
 
 **Verificação:** `finalTruth`, `isVerified`, `verifiedBy` e `verificationDate` não são aceitos no `POST` nem no `PUT` (se enviados, são ignorados). Só um admin verifica, por `PUT /api/News/{id}/verification` com `{ "finalTruth": true }` ou `false`; o servidor preenche `isVerified: true`, `verifiedBy` (o admin do token) e `verificationDate`. Repetir a chamada troca o veredito. Se o título ou o texto mudarem depois, a verificação é desfeita (os quatro campos voltam a `null`/`false`), porque o veredito vale para o conteúdo que o admin conferiu.
 
@@ -390,6 +404,7 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
   "contentHash": null,
   "createdBy": "00000001-0000-0000-0000-000000000001",
   "views": 0,
+  "shares": 0,
   "aiTruth": null,
   "justification": null,
   "aiModel": null,
@@ -455,7 +470,7 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 | `PUT` | `/api/Comments/{id}` | Atualizar | Dono ou admin | `200`, `400`, `404` |
 | `DELETE` | `/api/Comments/{id}` | Excluir | Dono ou admin | `204`, `404` |
 
-O comentário fica disponível imediatamente após o cadastro. `parentCommentId` aceita `null` para um comentário principal ou um GUID para uma resposta. O autor é o usuário do token. A edição altera **somente** `text`: autor, notícia, comentário pai e data são preservados. Não há campos de status, aprovação ou moderação. A remoção usa o `DELETE` do CRUD e exclui em cascata denúncias e notificações vinculadas. Não há rota específica para listar comentários por notícia: o frontend pode filtrar o resultado de `GET /api/Comments` por `newsId`.
+O comentário fica disponível imediatamente após o cadastro. `parentCommentId` aceita `null` para um comentário principal ou um GUID para uma resposta. A notícia precisa existir, e o comentário respondido precisa existir na mesma notícia; senão → `400`. Responder ao comentário de outra pessoa gera uma notificação `resposta` para ela. O autor é o usuário do token. A edição altera **somente** `text`: autor, notícia, comentário pai e data são preservados. Não há campos de status, aprovação ou moderação. A remoção usa o `DELETE` do CRUD e exclui em cascata denúncias e notificações vinculadas. Não há rota específica para listar comentários por notícia: o frontend pode filtrar o resultado de `GET /api/Comments` por `newsId`.
 
 ### Corpo do POST
 
@@ -486,9 +501,16 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
   "newsId": "00000002-0000-0000-0000-000000000001",
   "parentCommentId": null,
   "text": "Meu comentário sobre a notícia.",
-  "date": "2026-10-21T15:00:00Z"
+  "date": "2026-10-21T15:00:00Z",
+  "author": {
+    "id": "00000001-0000-0000-0000-000000000001",
+    "name": "Maria Silva",
+    "profilePicture": null
+  }
 }
 ```
+
+`author` traz o nome e a foto de quem comentou, para o site não precisar consultar `/api/Users` (que exige login). Vem `null` se a conta do autor não existir mais.
 
 <a id="denuncias"></a>
 
@@ -549,8 +571,15 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 | `PUT` | `/api/Notifications/{id}` | Atualizar | Admin | `200`, `400`, `404` |
 | `DELETE` | `/api/Notifications/{id}` | Excluir | Admin | `204`, `404` |
 | `PATCH` | `/api/Notifications/{id}/read` | Marcar como lida | Destinatário ou admin | `200`, `404` |
+| `PATCH` | `/api/Notifications/by-user/{userId}/read` | Marcar todas como lidas | Destinatário ou admin | `200`, `403` |
 
-Notificações são criadas e mantidas por admin. Cada usuário lê (`/by-user/{seuId}` ou `/{id}`) e marca como lidas somente as próprias; acessar as de outra pessoa → `403`. Usuário e comentário precisam existir. `type` é uma string obrigatória com até 50 caracteres; `resposta` é um exemplo, não uma enumeração fechada. `quantity` é inteiro de 1 até 2147483647, com padrão 1 quando omitido. `isRead` tem padrão `false`. `updatedAt` é definido pelo servidor ao cadastrar, atualizar ou marcar como lida. `PATCH /{id}/read` não recebe corpo e devolve a notificação completa com `isRead: true`. Notificações são cadastradas explicitamente; comentários e curtidas não geram notificações automaticamente.
+**Automáticas:** a API cria a notificação quando alguém responde (`type: "resposta"`) ou curte (`type: "curtida"`)
+um comentário de outra pessoa; agir sobre o próprio comentário não notifica. Enquanto a notificação não é lida, novos
+eventos do mesmo tipo no mesmo comentário somam em `quantity` em vez de criar outra. `commentId` é sempre o
+comentário de quem recebe. As listas vêm da mais recente para a mais antiga (`updatedAt`).
+`PATCH /by-user/{userId}/read` não recebe corpo e devolve `{ "updated": 3 }`.
+
+Admin também pode criar e manter notificações manualmente. Cada usuário lê (`/by-user/{seuId}` ou `/{id}`) e marca como lidas somente as próprias; acessar as de outra pessoa → `403`. Usuário e comentário precisam existir. `type` é uma string obrigatória com até 50 caracteres; `resposta` é um exemplo, não uma enumeração fechada. `quantity` é inteiro de 1 até 2147483647, com padrão 1 quando omitido. `isRead` tem padrão `false`. `updatedAt` é definido pelo servidor ao cadastrar, atualizar ou marcar como lida. `PATCH /{id}/read` não recebe corpo e devolve a notificação completa com `isRead: true`.
 
 ### Corpo do POST e do PUT
 
@@ -669,10 +698,11 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro, at
 
 | Método | Rota | Ação | Acesso | Respostas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/news-likes/noticia/{newsId}` | Listar por notícia | Logado | `200` |
-| `POST` | `/api/news-likes` | Cadastrar | Logado | `201`, `409` |
+| `GET` | `/api/news-likes/by-news/{newsId}` | Listar por notícia | Logado | `200` |
+| `POST` | `/api/news-likes` | Cadastrar | Logado | `201`, `400`, `409` |
 | `DELETE` | `/api/news-likes/{newsId}/{userId}` | Excluir | Dono (somente o próprio usuário) | `204`, `404` |
 
+`/api/news-likes/noticia/{newsId}` é o nome antigo da mesma rota e continua respondendo. Notícia inexistente → `400`.
 Quem curte é o usuário do token; o corpo do `POST` traz só `newsId`. Cada curtida usa a chave composta `userId` + `newsId`. No `DELETE`, só o próprio usuário remove a própria curtida; nem admin remove curtida de outra pessoa. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador da notícia vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade; conte os elementos do array para obter o total.
 
 ### Corpo do POST
@@ -700,10 +730,12 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro e c
 
 | Método | Rota | Ação | Acesso | Respostas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/comment-likes/comentario/{commentId}` | Listar por comentário | Logado | `200` |
-| `POST` | `/api/comment-likes` | Cadastrar | Logado | `201`, `409` |
+| `GET` | `/api/comment-likes/by-comment/{commentId}` | Listar por comentário | Logado | `200` |
+| `POST` | `/api/comment-likes` | Cadastrar | Logado | `201`, `400`, `409` |
 | `DELETE` | `/api/comment-likes/{commentId}/{userId}` | Excluir | Dono (somente o próprio usuário) | `204`, `404` |
 
+`/api/comment-likes/comentario/{commentId}` é o nome antigo da mesma rota e continua respondendo. Comentário inexistente → `400`.
+Curtir o comentário de outra pessoa gera uma notificação `curtida` para ela.
 Quem curte é o usuário do token; o corpo do `POST` traz só `commentId`. Cada curtida usa a chave composta `userId` + `commentId`. No `DELETE`, só o próprio usuário remove a própria curtida; nem admin remove curtida de outra pessoa. Duplicidade retorna `409`; não há `PUT`, identificador próprio ou rota para consultar todas as curtidas. No `DELETE`, o identificador do comentário vem **antes** do identificador do usuário. A listagem contém as curtidas, sem campo agregado de quantidade.
 
 ### Corpo do POST
@@ -725,6 +757,24 @@ O mesmo formato é usado nos itens das listagens e nas respostas de cadastro e c
 }
 ```
 
+<a id="contagem-curtidas"></a>
+
+## Contagem de curtidas
+
+| Método | Rota | Ação | Acesso | Respostas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/like-counts?newsIds={id}&newsIds={id}&commentIds={id}` | Contar curtidas em lote | Público | `200`, `400` |
+
+Repita `newsIds` e `commentIds` na query, um por ID. A resposta traz os totais **na mesma ordem e com o mesmo tamanho**
+das listas enviadas, com `0` para quem não tem curtida. As duas listas juntas aceitam até 150 IDs; acima disso → `400`.
+
+```json
+{
+  "newsCounts": [3, 0, 12],
+  "commentCounts": [1]
+}
+```
+
 <a id="erros-e-codigos-http"></a>
 
 ## Erros e códigos HTTP
@@ -733,8 +783,8 @@ As tabelas de rotas mostram os retornos declarados pelos controllers. Erros de
 JSON, conversão de tipos ou validação automática podem retornar `400` mesmo em
 rotas que não declaram esse código. Exceções de persistência não tratadas podem
 retornar `500`, por exemplo ao excluir registros protegidos por chave estrangeira.
-Erros de regra de negócio (validação, permissão) passam por um filtro global e sempre usam o
-formato `{ "error": "..." }`.
+Todo erro `400`, `401` e `403` tratado pela API usa o formato `{ "error": "..." }`, inclusive
+JSON inválido e validação de campos.
 
 | Código | Tratamento no frontend |
 | --- | --- |
@@ -757,23 +807,15 @@ Erros de negócio tratados pelos controllers usam este formato (exemplo):
 }
 ```
 
-Validação automática de `[ApiController]` pode retornar `ValidationProblemDetails`,
-com mensagens em `errors`, por exemplo:
+Quando mais de um campo falha, as mensagens vêm juntas na mesma frase:
 
 ```json
 {
-  "type": "about:blank",
-  "title": "One or more validation errors occurred.",
-  "status": 400,
-  "errors": {
-    "Reason": ["The Reason field is required."]
-  },
-  "traceId": "identificador da requisição"
+  "error": "O título é obrigatório. O texto é obrigatório."
 }
 ```
 
-Esse exemplo ilustra a estrutura: `type`, chaves, mensagens e `traceId` variam.
-O frontend deve aceitar tanto `error` quanto `errors`, além de respostas sem JSON.
+Respostas `401` sem corpo (token ausente ou vencido) e `500` não seguem esse formato.
 
 <a id="exemplo-de-consumo-com-fetch"></a>
 
@@ -803,11 +845,7 @@ async function apiRequest(path, { method = "GET", body, token } = {}) {
   }
 
   if (!response.ok) {
-    const validation = data?.errors
-      ? Object.values(data.errors).flat().join("; ")
-      : null;
-    const message = data?.error || validation || data?.title
-      || `Falha na API: HTTP ${response.status}`;
+    const message = data?.error || `Falha na API: HTTP ${response.status}`;
     const error = new Error(message);
     error.status = response.status;
     error.data = data;
