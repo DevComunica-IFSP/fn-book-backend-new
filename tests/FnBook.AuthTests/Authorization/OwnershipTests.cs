@@ -4,10 +4,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Authorization;
 
-/// <summary>
-/// Estar logado não basta: um usuário só pode alterar/apagar o que é dele.
-/// Esperado: 403 Forbidden ao mexer em recurso de outra pessoa.
-/// </summary>
 [Trait("Area", "Autorizacao")]
 public class OwnershipTests : IClassFixture<FnBookApiFactory>
 {
@@ -34,8 +30,6 @@ public class OwnershipTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(commentResponse, HttpStatusCode.Created);
         return (news, await FrontendClient.ReadAsync<CommentView>(commentResponse));
     }
-
-    // ---------- Usuários ----------
 
     [Fact]
     public async Task Usuario_nao_pode_editar_o_perfil_de_outro()
@@ -101,8 +95,6 @@ public class OwnershipTests : IClassFixture<FnBookApiFactory>
             $"Escalada de privilégio: PUT /api/Users/{{id}} respondeu {(int)response.StatusCode} e gravou userType='admin'.");
     }
 
-    // ---------- Comentários ----------
-
     [Fact]
     public async Task Usuario_nao_pode_editar_comentario_de_outro()
     {
@@ -142,8 +134,6 @@ public class OwnershipTests : IClassFixture<FnBookApiFactory>
         await Expect.StatusAsync(response, HttpStatusCode.NoContent);
     }
 
-    // ---------- Notícias ----------
-
     [Fact]
     public async Task Usuario_nao_pode_apagar_noticia_de_outro()
     {
@@ -154,8 +144,6 @@ public class OwnershipTests : IClassFixture<FnBookApiFactory>
 
         await Expect.StatusAsync(response, HttpStatusCode.Forbidden);
     }
-
-    // ---------- Dados privados ----------
 
     [Fact]
     public async Task Usuario_nao_pode_ler_notificacoes_de_outro()

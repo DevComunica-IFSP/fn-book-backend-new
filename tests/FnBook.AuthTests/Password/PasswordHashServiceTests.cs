@@ -3,7 +3,6 @@ using FnBook.Infrastructure.Security;
 
 namespace FnBook.AuthTests.Password;
 
-/// <summary>Testes de unidade do PasswordHashService (PBKDF2 / Identity V3).</summary>
 [Trait("Area", "Senha")]
 public class PasswordHashServiceTests
 {
@@ -32,7 +31,6 @@ public class PasswordHashServiceTests
     {
         var bytes = Convert.FromBase64String(_service.Hash("Senha-Forte#2026"));
 
-        // Layout V3: [0x01][PRF:4][iterações:4][tamanho do salt:4][salt][subkey]
         Assert.Equal(0x01, bytes[0]);
         Assert.Equal(210_000u, BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(5, 4)));
         Assert.True(BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(9, 4)) >= 16);
@@ -61,7 +59,7 @@ public class PasswordHashServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("nao-e-base64!!")]
-    [InlineData("U2VuaGFBbnRpZ2E=")] // Base64 de senha antiga em texto puro
+    [InlineData("U2VuaGFBbnRpZ2E=")]
     public void Verify_retorna_false_para_hash_invalido_sem_lancar_excecao(string hash)
     {
         var exception = Record.Exception(() => Assert.False(_service.Verify(hash, "qualquer")));

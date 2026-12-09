@@ -3,9 +3,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Cors;
 
-/// <summary>
-/// O navegador só deixa o frontend ler as respostas (inclusive 401) se o CORS estiver certo.
-/// </summary>
 [Trait("Area", "CORS")]
 public class CorsTests : IClassFixture<FnBookApiFactory>
 {

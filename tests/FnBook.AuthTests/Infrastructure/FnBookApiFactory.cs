@@ -10,13 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FnBook.AuthTests.Infrastructure;
 
-/// <summary>
-/// Sobe a API real (Program.cs, middlewares, controllers, EF Core e migrations)
-/// em memória, com um banco SQLite isolado por instância.
-///
-/// O tipo <see cref="AuthController"/> é usado só como "marcador" do assembly da API,
-/// para não exigir <c>public partial class Program</c> no código de produção.
-/// </summary>
 public class FnBookApiFactory : WebApplicationFactory<AuthController>
 {
     public const string SigningKey = "FnBook-AuthTests-signing-key-with-more-than-32-bytes!";
@@ -28,7 +21,6 @@ public class FnBookApiFactory : WebApplicationFactory<AuthController>
     private readonly string _connectionString =
         $"Data Source=fnbook-auth-tests-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
 
-    // Mantém o banco em memória vivo enquanto a factory existir.
     private readonly SqliteConnection _keepAlive;
 
     public FnBookApiFactory()
@@ -37,7 +29,6 @@ public class FnBookApiFactory : WebApplicationFactory<AuthController>
         _keepAlive.Open();
     }
 
-    /// <summary>Permite que fábricas derivadas troquem/omitam configurações (ex.: chave JWT inválida).</summary>
     protected virtual IDictionary<string, string?> Settings => new Dictionary<string, string?>
     {
         ["ConnectionStrings:DefaultConnection"] = _connectionString,
@@ -46,7 +37,6 @@ public class FnBookApiFactory : WebApplicationFactory<AuthController>
         ["Jwt:Audience"] = Audience,
         ["Jwt:ExpirationMinutes"] = ExpirationMinutes.ToString(),
         ["Cors:Origins:0"] = FrontendOrigin,
-        // Fixo nos testes: LoginBruteForceTests conta com o bloqueio na 5ª senha errada.
         ["Login:MaxFailedAttempts"] = "5"
     };
 
@@ -58,7 +48,6 @@ public class FnBookApiFactory : WebApplicationFactory<AuthController>
             builder.UseSetting(key, value);
     }
 
-    /// <summary>Cliente que se comporta como o frontend (Origin, JSON, token em memória).</summary>
     public FrontendClient CreateFrontend() => new(CreateClient(new WebApplicationFactoryClientOptions
     {
         AllowAutoRedirect = false
@@ -77,10 +66,6 @@ public class FnBookApiFactory : WebApplicationFactory<AuthController>
     public Task<User?> FindUserByEmailAsync(string email) =>
         WithDbAsync(db => db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email));
 
-    /// <summary>
-    /// Cadastra uma conta, promove a admin pelo mesmo caminho da inicialização
-    /// (AdminBootstrapper / "Admin:Emails") e faz login com ela.
-    /// </summary>
     public async Task<(FrontendClient Client, LoginResponse Session)> CreateAdminAsync()
     {
         var admin = CreateFrontend();

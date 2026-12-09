@@ -31,7 +31,6 @@ public static class TestData
     };
 }
 
-/// <summary>Asserções com mensagem útil (mostra o corpo da resposta quando falha).</summary>
 public static class Expect
 {
     public static async Task StatusAsync(HttpResponseMessage response, HttpStatusCode expected, string? because = null)

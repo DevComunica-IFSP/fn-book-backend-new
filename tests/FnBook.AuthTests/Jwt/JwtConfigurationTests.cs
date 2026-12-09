@@ -3,7 +3,6 @@ using FnBook.Infrastructure.Security;
 
 namespace FnBook.AuthTests.Jwt;
 
-/// <summary>Regras de configuração do JWT (JwtOptions) e falha segura na inicialização.</summary>
 [Trait("Area", "JWT")]
 public class JwtOptionsTests
 {
@@ -27,7 +26,7 @@ public class JwtOptionsTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("curta-demais")]
-    [InlineData("0123456789012345678901234567890")] // 31 bytes
+    [InlineData("0123456789012345678901234567890")]
     public void Chave_ausente_ou_menor_que_32_bytes_e_recusada(string key)
     {
         var options = Valid();
@@ -67,7 +66,6 @@ public class JwtOptionsTests
     }
 }
 
-/// <summary>A API não pode subir emitindo tokens fracos.</summary>
 [Trait("Area", "JWT")]
 public class JwtStartupTests
 {

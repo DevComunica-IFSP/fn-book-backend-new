@@ -4,7 +4,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Registration;
 
-/// <summary>Cadastro de usuário: POST /api/Users (anônimo).</summary>
 [Trait("Area", "Cadastro")]
 public class RegistrationTests : IClassFixture<FnBookApiFactory>
 {
@@ -62,7 +61,7 @@ public class RegistrationTests : IClassFixture<FnBookApiFactory>
         Assert.NotEqual(request.Password, stored!.PasswordHash);
         Assert.DoesNotContain(request.Password, stored.PasswordHash);
         var bytes = Convert.FromBase64String(stored.PasswordHash);
-        Assert.Equal(0x01, bytes[0]); // marcador de formato do Identity V3 (PBKDF2)
+        Assert.Equal(0x01, bytes[0]);
     }
 
     [Fact]

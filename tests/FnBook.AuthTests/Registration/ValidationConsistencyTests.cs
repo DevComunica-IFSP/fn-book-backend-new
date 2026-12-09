@@ -3,10 +3,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Registration;
 
-/// <summary>
-/// Coerência: cadastro, edição de perfil e login aplicam as mesmas regras de e-mail,
-/// e o e-mail tem uma única forma canônica (sem espaços nas pontas, minúsculo).
-/// </summary>
 [Trait("Area", "Cadastro")]
 public class ValidationConsistencyTests : IClassFixture<FnBookApiFactory>
 {
@@ -178,6 +174,7 @@ public class ValidationConsistencyTests : IClassFixture<FnBookApiFactory>
         var response = await frontend.RegisterAsync(TestData.NewUser() with { ProfilePicture = photo });
 
         await Expect.StatusAsync(response, HttpStatusCode.BadRequest);
-        Assert.Contains("profilePicture", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("A foto de perfil deve ser um link com até 500 caracteres.",
+            (await FrontendClient.ReadAsync<ErrorResponse>(response)).Error);
     }
 }

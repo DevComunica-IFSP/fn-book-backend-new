@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FnBook.AuthTests.Login;
 
-/// <summary>Login: POST /api/Auth/login.</summary>
 [Trait("Area", "Login")]
 public class LoginTests : IClassFixture<FnBookApiFactory>
 {
@@ -34,7 +33,6 @@ public class LoginTests : IClassFixture<FnBookApiFactory>
         using var json = JsonDocument.Parse(raw);
         var root = json.RootElement;
 
-        // Nomes exatos (camelCase) que o frontend lê.
         Assert.True(root.TryGetProperty("accessToken", out _));
         Assert.True(root.TryGetProperty("tokenType", out _));
         Assert.True(root.TryGetProperty("issuedAtUtc", out _));
@@ -178,10 +176,6 @@ public class LoginTests : IClassFixture<FnBookApiFactory>
     }
 }
 
-/// <summary>
-/// Proteção contra força bruta. Fica numa classe (e numa API) separada para que um
-/// futuro rate limiter não interfira nos outros testes de login.
-/// </summary>
 [Trait("Area", "Hardening")]
 public class LoginBruteForceTests : IClassFixture<FnBookApiFactory>
 {

@@ -3,10 +3,6 @@ using FnBook.AuthTests.Infrastructure;
 
 namespace FnBook.AuthTests.Authorization;
 
-/// <summary>
-/// O autor de um recurso deve vir do token (claim "sub"), nunca do corpo da requisição.
-/// Caso contrário, qualquer usuário logado publica "em nome" de outro.
-/// </summary>
 [Trait("Area", "Autorizacao")]
 public class IdentityFromTokenTests : IClassFixture<FnBookApiFactory>
 {
