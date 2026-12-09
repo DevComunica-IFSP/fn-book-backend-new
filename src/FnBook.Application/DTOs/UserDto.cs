@@ -19,6 +19,9 @@ public record CreateUserDto
         ErrorMessage = "A foto de perfil deve ser um link com até 500 caracteres.")]
     public string? ProfilePicture { get; init; }
 
+    [BirthDate]
+    public DateOnly? BirthDate { get; init; }
+
     public Guid? StateId { get; init; }
 }
 
@@ -35,6 +38,9 @@ public record UpdateUserDto
         ErrorMessage = "A foto de perfil deve ser um link com até 500 caracteres.")]
     public string? ProfilePicture { get; init; }
 
+    [BirthDate]
+    public DateOnly? BirthDate { get; init; }
+
     public Guid? StateId { get; init; }
 }
 
@@ -50,6 +56,7 @@ public record UserResponseDto
     public string Name { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
     public string? ProfilePicture { get; init; }
+    public DateOnly? BirthDate { get; init; }
     public Guid? StateId { get; init; }
     public string UserType { get; init; } = string.Empty;
     public int ContributorScore { get; init; }
