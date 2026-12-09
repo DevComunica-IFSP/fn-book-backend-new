@@ -1,0 +1,13 @@
+.like-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #424159;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.like-count svg {
+    font-size: 17px;
+}
