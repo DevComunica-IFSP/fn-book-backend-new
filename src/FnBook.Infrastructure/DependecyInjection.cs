@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<INewsLikeService, NewsLikeService>();
         services.AddScoped<ICommentLikeRepository, CommentLikeRepository>();
         services.AddScoped<ICommentLikeService, CommentLikeService>();
+        services.AddScoped<ILikeCountService, LikeCountService>();
 
         services.AddScoped<ICommentReportRepository, CommentReportRepository>();
         services.AddScoped<ICommentReportService, CommentReportService>();

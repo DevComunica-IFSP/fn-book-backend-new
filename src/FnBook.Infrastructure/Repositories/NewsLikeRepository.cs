@@ -21,6 +21,12 @@ public class NewsLikeRepository : INewsLikeRepository
             .ToListAsync();
     }
 
+    public async Task<Dictionary<Guid, int>> CountByNewsIdsAsync(IReadOnlyCollection<Guid> newsIds) =>
+        await _context.NewsLikes.AsNoTracking()
+            .Where(nl => newsIds.Contains(nl.NewsId))
+            .GroupBy(nl => nl.NewsId)
+            .ToDictionaryAsync(g => g.Key, g => g.Count());
+
     public async Task<bool> ExistsAsync(Guid userId, Guid newsId)
     {
         return await _context.NewsLikes.AnyAsync(nl => nl.UserId == userId && nl.NewsId == newsId);
